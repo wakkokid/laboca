@@ -1,0 +1,344 @@
+"""In-memory room, slot, chat, and cooperative game session management."""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from server.game_logic import (
+    CARD_1,
+    Card,
+    PieceState,
+    RotationAction,
+    Side,
+    apply_gravity,
+    check_victory,
+    create_initial_pieces,
+    place_or_move_piece,
+    rotate_voxels,
+)
+
+
+@dataclass
+class SlotState:
+    """One of the two player slots (Side A or Side B) in a room."""
+
+    side: Side
+    player_id: str | None = None
+    nickname: str | None = None
+    ready: bool = False
+    connected: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "side": self.side,
+            "playerId": self.player_id,
+            "nickname": self.nickname,
+            "ready": self.ready,
+            "connected": self.connected,
+        }
+
+
+@dataclass
+class Room:
+    """A cooperative 2-player game room."""
+
+    id: str
+    name: str
+    slots: dict[Side, SlotState] = field(
+        default_factory=lambda: {"A": SlotState("A"), "B": SlotState("B")}
+    )
+    status: str = "waiting"  # "waiting" | "playing" | "won"
+    pieces: dict[str, PieceState] = field(default_factory=create_initial_pieces)
+    card: Card = CARD_1
+    started_at: float | None = None
+    elapsed_seconds: float | None = None
+    chat: list[dict[str, Any]] = field(default_factory=list)
+
+    def get_player_side(self, player_id: str) -> Side | None:
+        for side, slot in self.slots.items():
+            if slot.player_id == player_id:
+                return side
+        return None
+
+    def to_lobby_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "status": self.status,
+            "slots": {s: slot.to_dict() for s, slot in self.slots.items()},
+        }
+
+    def to_room_dict_for_side(self, side: Side) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "status": self.status,
+            "mySide": side,
+            "slots": {s: slot.to_dict() for s, slot in self.slots.items()},
+            "pieces": [p.to_dict() for p in self.pieces.values()],
+            "card": self.card.to_dict_for_side(side),
+            "startedAt": self.started_at,
+            "elapsedSeconds": self.elapsed_seconds,
+            "chat": self.chat[-100:],
+        }
+
+    def start_game(self) -> None:
+        self.status = "playing"
+        self.pieces = create_initial_pieces()
+        self.started_at = time.time()
+        self.elapsed_seconds = None
+
+    def reset_to_waiting(self) -> None:
+        self.status = "waiting"
+        self.pieces = create_initial_pieces()
+        self.started_at = None
+        self.elapsed_seconds = None
+        for slot in self.slots.values():
+            slot.ready = False
+
+
+class RoomManager:
+    """Manages all configurable rooms and player sessions."""
+
+    def __init__(self, num_rooms: int = 4) -> None:
+        self.rooms: dict[str, Room] = {
+            f"room-{i}": Room(id=f"room-{i}", name=f"Stanza {i}")
+            for i in range(1, num_rooms + 1)
+        }
+        self.nicknames: dict[str, str] = {}
+
+    def set_nickname(self, player_id: str, nickname: str) -> str:
+        clean = nickname.strip()[:24] or f"Giocatore-{player_id[:4]}"
+        self.nicknames[player_id] = clean
+        for room in self.rooms.values():
+            for slot in room.slots.values():
+                if slot.player_id == player_id:
+                    slot.nickname = clean
+        return clean
+
+    def find_player_room(self, player_id: str) -> tuple[Room, Side] | None:
+        for room in self.rooms.values():
+            side = room.get_player_side(player_id)
+            if side is not None:
+                return room, side
+        return None
+
+    def lobby_snapshot(self) -> list[dict[str, Any]]:
+        return [r.to_lobby_dict() for r in self.rooms.values()]
+
+    def claim_slot(self, player_id: str, room_id: str, side: Side) -> tuple[bool, str | None]:
+        room = self.rooms.get(room_id)
+        if room is None:
+            return False, "Stanza non trovata."
+        target_slot = room.slots.get(side)
+        if target_slot is None:
+            return False, "Slot non valido."
+
+        if target_slot.player_id is not None and target_slot.player_id != player_id:
+            return False, "Questo slot è già occupato."
+
+        # Leave any previous slot held by this player
+        current = self.find_player_room(player_id)
+        if current is not None:
+            prev_room, prev_side = current
+            if prev_room.id == room_id and prev_side == side:
+                target_slot.connected = True
+                return True, None
+            self.leave_room(player_id)
+
+        target_slot.player_id = player_id
+        target_slot.nickname = self.nicknames.get(player_id, f"Giocatore-{player_id[:4]}")
+        target_slot.ready = False
+        target_slot.connected = True
+        return True, None
+
+    def toggle_ready(self, player_id: str, ready: bool) -> Room | None:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None
+        room, side = found
+        if room.status != "waiting":
+            return room
+        room.slots[side].ready = bool(ready)
+        if (
+            room.slots["A"].player_id is not None
+            and room.slots["B"].player_id is not None
+            and room.slots["A"].ready
+            and room.slots["B"].ready
+        ):
+            room.start_game()
+        return room
+
+    def leave_room(self, player_id: str) -> Room | None:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None
+        room, side = found
+        slot = room.slots[side]
+        slot.player_id = None
+        slot.nickname = None
+        slot.ready = False
+        slot.connected = False
+
+        # Unlock any piece locked by this side
+        for piece in room.pieces.values():
+            if piece.locked_by == side:
+                piece.locked_by = None
+
+        if room.status in ("playing", "won"):
+            room.reset_to_waiting()
+        return room
+
+    def set_connection_state(self, player_id: str, connected: bool) -> Room | None:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None
+        room, side = found
+        room.slots[side].connected = connected
+        return room
+
+    def select_piece(self, player_id: str, piece_id: str) -> tuple[Room | None, str | None]:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, side = found
+        if room.status != "playing":
+            return room, "La partita non è in corso."
+        piece = room.pieces.get(piece_id)
+        if piece is None:
+            return room, "Pezzo non trovato."
+        if piece.locked_by is not None and piece.locked_by != side:
+            return room, "Pezzo già in manipolazione dall'altro giocatore."
+
+        for p in room.pieces.values():
+            if p.locked_by == side and p.id != piece_id:
+                p.locked_by = None
+        piece.locked_by = side
+        return room, None
+
+    def move_piece(self, player_id: str, piece_id: str, x: int, y: int) -> tuple[Room | None, str | None]:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, side = found
+        if room.status != "playing":
+            return room, "La partita non è in corso."
+        piece = room.pieces.get(piece_id)
+        if piece is None:
+            return room, "Pezzo non trovato."
+        if piece.locked_by is not None and piece.locked_by != side:
+            return room, "Pezzo bloccato dall'altro giocatore."
+
+        # Auto-lock if player started dragging directly
+        for p in room.pieces.values():
+            if p.locked_by == side and p.id != piece_id:
+                p.locked_by = None
+        piece.locked_by = side
+        place_or_move_piece(room.pieces, piece_id, int(x), int(y))
+        return room, None
+
+    def rotate_piece(
+        self,
+        player_id: str,
+        piece_id: str,
+        action: RotationAction,
+    ) -> tuple[Room | None, str | None]:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, side = found
+        if room.status != "playing":
+            return room, "La partita non è in corso."
+        piece = room.pieces.get(piece_id)
+        if piece is None:
+            return room, "Pezzo non trovato."
+        if piece.locked_by is not None and piece.locked_by != side:
+            return room, "Pezzo bloccato dall'altro giocatore."
+
+        piece.locked_by = side
+        piece.voxels = rotate_voxels(piece.voxels, action, side)
+        if piece.on_base:
+            place_or_move_piece(room.pieces, piece_id, piece.x, piece.y)
+        return room, None
+
+    def release_piece(self, player_id: str, piece_id: str) -> tuple[Room | None, str | None]:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, side = found
+        if room.status != "playing":
+            return room, "La partita non è in corso."
+        piece = room.pieces.get(piece_id)
+        if piece is None:
+            return room, "Pezzo non trovato."
+        if piece.locked_by not in (None, side):
+            return room, "Pezzo bloccato dall'altro giocatore."
+
+        piece.locked_by = None
+        apply_gravity(room.pieces)
+        if check_victory(room.pieces, room.card):
+            room.status = "won"
+            if room.started_at is not None:
+                room.elapsed_seconds = round(time.time() - room.started_at, 1)
+        return room, None
+
+    def return_to_reserve(self, player_id: str, piece_id: str) -> tuple[Room | None, str | None]:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, side = found
+        if room.status != "playing":
+            return room, "La partita non è in corso."
+        piece = room.pieces.get(piece_id)
+        if piece is None:
+            return room, "Pezzo non trovato."
+        if piece.locked_by not in (None, side):
+            return room, "Pezzo bloccato dall'altro giocatore."
+
+        piece.on_base = False
+        piece.x = 0
+        piece.y = 0
+        piece.z = 0
+        piece.locked_by = None
+        apply_gravity(room.pieces)
+        return room, None
+
+    def clear_base(self, player_id: str) -> Room | None:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None
+        room, _ = found
+        if room.status != "playing":
+            return room
+        room.pieces = create_initial_pieces()
+        return room
+
+    def play_again(self, player_id: str) -> Room | None:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None
+        room, _ = found
+        if room.slots["A"].player_id and room.slots["B"].player_id:
+            room.start_game()
+        return room
+
+    def add_chat_message(self, player_id: str, text: str) -> tuple[Room | None, dict[str, Any] | None]:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, None
+        room, side = found
+        clean_text = text.strip()[:500]
+        if not clean_text:
+            return room, None
+        msg = {
+            "sender": room.slots[side].nickname or f"Giocatore {side}",
+            "side": side,
+            "text": clean_text,
+            "ts": int(time.time() * 1000),
+        }
+        room.chat.append(msg)
+        if len(room.chat) > 100:
+            room.chat = room.chat[-100:]
+        return room, msg

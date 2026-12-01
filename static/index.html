@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>La Boca Online — Cooperativo 2 Giocatori</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">LA BOCA</span>
+      <span class="brand-sub">Cooperativo 3D</span>
+    </div>
+    <div class="topbar-right">
+      <span id="connection-status" class="status-pill offline">Disconnesso</span>
+      <div class="nickname-box">
+        <input id="nickname-input" type="text" maxlength="24" placeholder="Il tuo nickname..." />
+        <button id="nickname-save" class="btn btn-secondary btn-sm">Salva</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Lobby View -->
+  <main id="lobby-view" class="lobby-container">
+    <section class="lobby-header">
+      <h1>Stanze Disponibili</h1>
+      <p>Scegli una stanza, occupate entrambi gli slot (Lato A e Lato B) e mettete il <strong>tick</strong> per iniziare.</p>
+    </section>
+    <section id="rooms-grid" class="rooms-grid"></section>
+  </main>
+
+  <!-- Waiting / Game View -->
+  <main id="room-view" class="room-layout hidden">
+    <!-- Left / Center: 3D Viewport + Controls -->
+    <section class="stage-panel">
+      <div class="stage-hud-top">
+        <div class="room-info">
+          <strong id="room-title">Stanza</strong>
+          <span id="my-side-badge" class="side-badge">Lato A</span>
+          <span id="timer-badge" class="timer-badge">00:00</span>
+        </div>
+        <div class="stage-actions">
+          <button id="btn-clear-base" class="btn btn-secondary btn-sm" title="Riporta tutti i pezzi in Riserva">Svuota Base</button>
+          <button id="btn-leave-room" class="btn btn-danger btn-sm">Esci dalla Stanza</button>
+        </div>
+      </div>
+
+      <!-- Waiting Overlay inside room before both players tick -->
+      <div id="waiting-overlay" class="waiting-overlay hidden">
+        <div class="waiting-card">
+          <h2 id="waiting-room-name">Stanza 1</h2>
+          <p>La partita inizierà automaticamente quando entrambi gli slot avranno il tick di conferma.</p>
+          <div class="waiting-slots">
+            <div id="wait-slot-A" class="wait-slot"></div>
+            <div id="wait-slot-B" class="wait-slot"></div>
+          </div>
+          <label class="ready-toggle">
+            <input type="checkbox" id="room-ready-checkbox" />
+            <span>Pronto a giocare (Tick)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 3D Canvas Container -->
+      <div id="canvas-container" class="canvas-container"></div>
+
+      <!-- Camera Controls Bar -->
+      <div class="camera-bar">
+        <button id="cam-left-45" class="btn btn-cam">45° Sx</button>
+        <button id="cam-front" class="btn btn-cam btn-cam-primary">Fronte (0°)</button>
+        <button id="cam-right-45" class="btn btn-cam">45° Dx</button>
+        <button id="cam-up-60" class="btn btn-cam">Alto (60°)</button>
+        <span class="cam-hint">Drag destro: ruota vista · Drag sinistro su pezzo: sposta su Base</span>
+      </div>
+
+      <!-- Sphere Rotation Controls (visible when a piece is selected) -->
+      <div id="sphere-controls-host" class="sphere-host hidden"></div>
+    </section>
+
+    <!-- Right Sidebar: Card + Piece Status + Chat -->
+    <aside class="sidebar-panel">
+      <!-- Card View -->
+      <div class="panel-box card-box">
+        <div class="panel-header">
+          <h3 id="card-title">Carta #1</h3>
+          <span id="card-side-label" class="muted">Vista Lato A</span>
+        </div>
+        <div id="card-grid" class="card-grid"></div>
+        <p class="card-note">Vedi solo il tuo lato. Comunica in chat per incastrare i pezzi senza sbalzi!</p>
+      </div>
+
+      <!-- Chat Box -->
+      <div class="panel-box chat-box">
+        <div class="panel-header">
+          <h3>Chat Stanza</h3>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" type="text" maxlength="500" placeholder="Scrivi al tuo compagno..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-sm">Invia</button>
+        </form>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="victory-icon">🏆</div>
+      <h2>Vittoria!</h2>
+      <p>Avete completato la <strong id="win-card-title">Carta #1</strong> senza sbalzi!</p>
+      <p class="win-time">Tempo impiegato: <strong id="win-elapsed">0.0s</strong></p>
+      <div class="modal-actions">
+        <button id="btn-play-again" class="btn btn-primary">Nuova Partita</button>
+        <button id="btn-win-lobby" class="btn btn-secondary">Torna alla Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
