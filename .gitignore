@@ -23,3 +23,7 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local runtime data (SQLite DB, auth secret)
+data/
+

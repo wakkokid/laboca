@@ -17,6 +17,9 @@ class ServerConfig:
     host: str = "0.0.0.0"
     port: int = 8000
     num_rooms: int = 4
+    db_path: Path = BASE_DIR / "data" / "users.db"
+    secret_path: Path = BASE_DIR / "data" / "auth_secret.key"
+    auth_secret: str | None = None
 
 
 def load_config(config_path: Path | None = None) -> ServerConfig:
@@ -32,4 +35,19 @@ def load_config(config_path: Path | None = None) -> ServerConfig:
     if num_rooms < 1:
         num_rooms = 1
 
-    return ServerConfig(host=host, port=port, num_rooms=num_rooms)
+    db_raw = os.environ.get("LABOCA_DB_PATH") or raw.get("db_path")
+    db_path = Path(db_raw) if db_raw else (BASE_DIR / "data" / "users.db")
+
+    secret_raw = os.environ.get("LABOCA_SECRET_PATH") or raw.get("secret_path")
+    secret_path = Path(secret_raw) if secret_raw else (BASE_DIR / "data" / "auth_secret.key")
+
+    auth_secret = os.environ.get("LABOCA_AUTH_SECRET") or raw.get("auth_secret")
+
+    return ServerConfig(
+        host=host,
+        port=port,
+        num_rooms=num_rooms,
+        db_path=db_path,
+        secret_path=secret_path,
+        auth_secret=auth_secret,
+    )

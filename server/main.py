@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import uuid
 from pathlib import Path
+from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-from server.config import load_config
+from server.auth import TokenManager, UserStore, validate_nickname
+from server.config import ServerConfig, load_config
 from server.room_manager import Room, RoomManager
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -55,21 +58,75 @@ class ConnectionHub:
                     },
                 )
 
+    def online_players_snapshot(self, manager: RoomManager) -> list[dict[str, Any]]:
+        players: list[dict[str, Any]] = []
+        for pid in list(self.connections.keys()):
+            nickname = manager.nicknames.get(pid) or f"Giocatore-{pid[:4]}"
+            registered = bool(manager.registered_players.get(pid, False))
+            found = manager.find_player_room(pid)
+            players.append(
+                {
+                    "playerId": pid,
+                    "nickname": nickname,
+                    "registered": registered,
+                    "roomId": found[0].id if found else None,
+                    "location": found[0].name if found else "In Lobby",
+                }
+            )
+        players.sort(key=lambda p: (not p["registered"], p["nickname"].lower()))
+        return players
 
-def create_app() -> FastAPI:
+    async def broadcast_online_players(self, manager: RoomManager) -> None:
+        payload = {
+            "type": "online_players",
+            "players": self.online_players_snapshot(manager),
+        }
+        for pid in list(self.connections.keys()):
+            await self.send_json(pid, payload)
+
+
+class AuthCredentials(BaseModel):
+    """Payload for registration and login endpoints."""
+
+    nickname: str
+    password: str
+
+
+def create_app(config: ServerConfig | None = None) -> FastAPI:
     """Create and configure the FastAPI application."""
-    cfg = load_config()
+    cfg = config or load_config()
     app = FastAPI(title="La Boca Online")
     manager = RoomManager(num_rooms=cfg.num_rooms)
     hub = ConnectionHub()
+    user_store = UserStore(cfg.db_path)
+    token_manager = TokenManager(cfg.secret_path, env_secret=cfg.auth_secret)
 
     app.state.config = cfg
     app.state.manager = manager
     app.state.hub = hub
+    app.state.user_store = user_store
+    app.state.token_manager = token_manager
 
     @app.get("/health")
     async def health() -> dict:
         return {"status": "ok", "numRooms": cfg.num_rooms}
+
+    @app.post("/api/auth/register")
+    async def register_user(body: AuthCredentials) -> dict:
+        ok, err, user = user_store.register(body.nickname, body.password)
+        if not ok or user is None:
+            status = 409 if err == "Questo nickname è già registrato." else 400
+            raise HTTPException(status_code=status, detail=err or "Registrazione non riuscita.")
+        token = token_manager.create_token(user.id, user.nickname)
+        return {"token": token, "nickname": user.nickname, "registered": True}
+
+    @app.post("/api/auth/login")
+    async def login_user(body: AuthCredentials) -> dict:
+        ok, err, user = user_store.authenticate(body.nickname, body.password)
+        if not ok or user is None:
+            raise HTTPException(status_code=401, detail=err or "Credenziali non valide.")
+        token = token_manager.create_token(user.id, user.nickname)
+        return {"token": token, "nickname": user.nickname, "registered": True}
 
     @app.get("/")
     async def index() -> FileResponse:
@@ -81,7 +138,21 @@ def create_app() -> FastAPI:
     @app.websocket("/ws")
     async def websocket_endpoint(ws: WebSocket) -> None:
         player_id = ws.query_params.get("player_id") or str(uuid.uuid4())
+        token = ws.query_params.get("token")
         await hub.connect(player_id, ws)
+
+        # Authenticate via token if provided and valid
+        authenticated_user = None
+        if token:
+            verified = token_manager.verify_token(token)
+            if verified is not None:
+                authenticated_user = user_store.get_user_by_id(verified[0])
+
+        if authenticated_user is not None:
+            manager.set_nickname(player_id, authenticated_user.nickname, registered=True)
+        else:
+            if player_id not in manager.nicknames or manager.registered_players.get(player_id):
+                manager.set_nickname(player_id, f"Giocatore-{player_id[:4]}", registered=False)
 
         # Restore connection state if player was already in a room
         rejoined_room = manager.set_connection_state(player_id, True)
@@ -91,12 +162,15 @@ def create_app() -> FastAPI:
                 "type": "welcome",
                 "playerId": player_id,
                 "nickname": manager.nicknames.get(player_id),
+                "registered": bool(manager.registered_players.get(player_id, False)),
                 "rooms": manager.lobby_snapshot(),
+                "onlinePlayers": hub.online_players_snapshot(manager),
             },
         )
         if rejoined_room is not None:
             await hub.broadcast_room(rejoined_room)
             await hub.broadcast_lobby(manager)
+        await hub.broadcast_online_players(manager)
 
         try:
             while True:
@@ -110,12 +184,75 @@ def create_app() -> FastAPI:
                 msg_type = data.get("type")
 
                 if msg_type == "set_nickname":
-                    nick = manager.set_nickname(player_id, str(data.get("nickname", "")))
+                    if manager.registered_players.get(player_id):
+                        await hub.send_json(
+                            player_id,
+                            {"type": "error", "message": "Sei autenticato come utente registrato."},
+                        )
+                        continue
+                    raw_nick = str(data.get("nickname", "")).strip()
+                    if not raw_nick:
+                        nick = manager.set_nickname(player_id, f"Giocatore-{player_id[:4]}", registered=False)
+                    else:
+                        ok_nick, nick_err, clean_nick = validate_nickname(raw_nick)
+                        if not ok_nick:
+                            await hub.send_json(
+                                player_id,
+                                {"type": "nickname_error", "code": "invalid", "message": nick_err},
+                            )
+                            continue
+                        if user_store.is_nickname_registered(clean_nick):
+                            await hub.send_json(
+                                player_id,
+                                {
+                                    "type": "nickname_error",
+                                    "code": "reserved",
+                                    "nickname": clean_nick,
+                                    "message": f"Il nickname '{clean_nick}' è registrato. Accedi con la password o scegline un altro.",
+                                },
+                            )
+                            continue
+                        nick = manager.set_nickname(player_id, clean_nick, registered=False)
                     await hub.send_json(player_id, {"type": "nickname_ack", "nickname": nick})
                     found = manager.find_player_room(player_id)
                     if found:
                         await hub.broadcast_room(found[0])
                     await hub.broadcast_lobby(manager)
+                    await hub.broadcast_online_players(manager)
+
+                elif msg_type == "authenticate":
+                    tok = str(data.get("token", ""))
+                    verified = token_manager.verify_token(tok)
+                    user = user_store.get_user_by_id(verified[0]) if verified is not None else None
+                    if user is None:
+                        await hub.send_json(
+                            player_id,
+                            {"type": "error", "message": "Sessione non valida o scaduta."},
+                        )
+                        continue
+                    manager.set_nickname(player_id, user.nickname, registered=True)
+                    await hub.send_json(
+                        player_id,
+                        {"type": "auth_state", "nickname": user.nickname, "registered": True},
+                    )
+                    found = manager.find_player_room(player_id)
+                    if found:
+                        await hub.broadcast_room(found[0])
+                    await hub.broadcast_lobby(manager)
+                    await hub.broadcast_online_players(manager)
+
+                elif msg_type == "logout":
+                    guest_nick = f"Giocatore-{player_id[:4]}"
+                    manager.set_nickname(player_id, guest_nick, registered=False)
+                    await hub.send_json(
+                        player_id,
+                        {"type": "auth_state", "nickname": guest_nick, "registered": False},
+                    )
+                    found = manager.find_player_room(player_id)
+                    if found:
+                        await hub.broadcast_room(found[0])
+                    await hub.broadcast_lobby(manager)
+                    await hub.broadcast_online_players(manager)
 
                 elif msg_type == "claim_slot":
                     room_id = str(data.get("roomId", ""))
@@ -133,6 +270,7 @@ def create_app() -> FastAPI:
                     room = manager.rooms[room_id]
                     await hub.broadcast_room(room)
                     await hub.broadcast_lobby(manager)
+                    await hub.broadcast_online_players(manager)
 
                 elif msg_type == "toggle_ready":
                     room = manager.toggle_ready(player_id, bool(data.get("ready", False)))
@@ -146,6 +284,7 @@ def create_app() -> FastAPI:
                     if room is not None:
                         await hub.broadcast_room(room)
                         await hub.broadcast_lobby(manager)
+                    await hub.broadcast_online_players(manager)
 
                 elif msg_type == "select_piece":
                     room, err = manager.select_piece(player_id, str(data.get("pieceId", "")))
@@ -231,6 +370,7 @@ def create_app() -> FastAPI:
             if room is not None:
                 await hub.broadcast_room(room)
                 await hub.broadcast_lobby(manager)
+            await hub.broadcast_online_players(manager)
 
     return app
 

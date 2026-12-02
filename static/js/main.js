@@ -3,6 +3,7 @@ import { SphereControls } from "./sphere_controls.js";
 
 const STORAGE_PLAYER_ID = "laboca_player_id";
 const STORAGE_NICKNAME = "laboca_nickname";
+const STORAGE_AUTH_TOKEN = "laboca_auth_token";
 
 function getOrCreatePlayerId() {
   let pid = sessionStorage.getItem(STORAGE_PLAYER_ID);
@@ -15,6 +16,9 @@ function getOrCreatePlayerId() {
 
 const playerId = getOrCreatePlayerId();
 let savedNickname = localStorage.getItem(STORAGE_NICKNAME) || "";
+let authToken = localStorage.getItem(STORAGE_AUTH_TOKEN) || "";
+let isRegistered = false;
+let authMode = "login"; // "login" | "register"
 let currentRoom = null;
 let selectedPieceId = null;
 let ws = null;
@@ -22,10 +26,26 @@ let timerInterval = null;
 
 // DOM elements
 const connStatusEl = document.getElementById("connection-status");
+const guestNicknameBox = document.getElementById("guest-nickname-box");
 const nicknameInput = document.getElementById("nickname-input");
 const nicknameSaveBtn = document.getElementById("nickname-save");
+const btnOpenAuth = document.getElementById("btn-open-auth");
+const authUserBox = document.getElementById("auth-user-box");
+const authNicknameDisplay = document.getElementById("auth-nickname-display");
+const btnLogout = document.getElementById("btn-logout");
 const lobbyView = document.getElementById("lobby-view");
 const roomsGrid = document.getElementById("rooms-grid");
+const onlineCountEl = document.getElementById("online-count");
+const onlinePlayersList = document.getElementById("online-players-list");
+const authModal = document.getElementById("auth-modal");
+const tabLogin = document.getElementById("tab-login");
+const tabRegister = document.getElementById("tab-register");
+const authForm = document.getElementById("auth-form");
+const authNicknameInput = document.getElementById("auth-nickname");
+const authPasswordInput = document.getElementById("auth-password");
+const authErrorEl = document.getElementById("auth-error");
+const btnAuthSubmit = document.getElementById("btn-auth-submit");
+const btnAuthClose = document.getElementById("btn-auth-close");
 const roomView = document.getElementById("room-view");
 const roomTitleEl = document.getElementById("room-title");
 const mySideBadgeEl = document.getElementById("my-side-badge");
@@ -132,12 +152,89 @@ nicknameInput.addEventListener("keydown", (e) => {
 });
 
 function saveNickname() {
+  if (isRegistered) return;
   const val = nicknameInput.value.trim();
   if (!val) return;
-  savedNickname = val;
-  localStorage.setItem(STORAGE_NICKNAME, val);
   sendWs({ type: "set_nickname", nickname: val });
 }
+
+function updateAuthUI(nickname, registered) {
+  isRegistered = Boolean(registered);
+  if (isRegistered) {
+    guestNicknameBox.classList.add("hidden");
+    authUserBox.classList.remove("hidden");
+    authNicknameDisplay.textContent = nickname || "";
+  } else {
+    authUserBox.classList.add("hidden");
+    guestNicknameBox.classList.remove("hidden");
+    if (nickname) {
+      nicknameInput.value = nickname;
+    }
+  }
+}
+
+function openAuthModal(mode = "login", prefillNickname = "") {
+  authMode = mode;
+  tabLogin.classList.toggle("active", mode === "login");
+  tabRegister.classList.toggle("active", mode === "register");
+  btnAuthSubmit.textContent = mode === "login" ? "Accedi" : "Registrati";
+  authPasswordInput.autocomplete = mode === "login" ? "current-password" : "new-password";
+  authErrorEl.classList.add("hidden");
+  authErrorEl.textContent = "";
+  if (prefillNickname) {
+    authNicknameInput.value = prefillNickname;
+  }
+  authPasswordInput.value = "";
+  authModal.classList.remove("hidden");
+  (prefillNickname ? authPasswordInput : authNicknameInput).focus();
+}
+
+function closeAuthModal() {
+  authModal.classList.add("hidden");
+}
+
+btnOpenAuth.addEventListener("click", () => openAuthModal("login", nicknameInput.value.trim()));
+btnAuthClose.addEventListener("click", closeAuthModal);
+tabLogin.addEventListener("click", () => openAuthModal("login", authNicknameInput.value));
+tabRegister.addEventListener("click", () => openAuthModal("register", authNicknameInput.value));
+
+btnLogout.addEventListener("click", () => {
+  authToken = "";
+  localStorage.removeItem(STORAGE_AUTH_TOKEN);
+  savedNickname = "";
+  localStorage.removeItem(STORAGE_NICKNAME);
+  sendWs({ type: "logout" });
+});
+
+authForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  authErrorEl.classList.add("hidden");
+  const nickname = authNicknameInput.value.trim();
+  const password = authPasswordInput.value;
+  const endpoint = authMode === "register" ? "/api/auth/register" : "/api/auth/login";
+
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nickname, password }),
+    });
+    const payload = await res.json();
+    if (!res.ok) {
+      authErrorEl.textContent = payload.detail || "Operazione non riuscita.";
+      authErrorEl.classList.remove("hidden");
+      return;
+    }
+    authToken = payload.token;
+    localStorage.setItem(STORAGE_AUTH_TOKEN, authToken);
+    closeAuthModal();
+    sendWs({ type: "authenticate", token: authToken });
+    showToast(authMode === "register" ? `Account "${payload.nickname}" creato!` : `Bentornato, ${payload.nickname}!`);
+  } catch {
+    authErrorEl.textContent = "Errore di rete durante l'autenticazione.";
+    authErrorEl.classList.remove("hidden");
+  }
+});
 
 chatForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -174,9 +271,10 @@ function renderLobby(rooms) {
 
       const labelDiv = document.createElement("div");
       labelDiv.className = "slot-label";
+      const regTag = isOccupied && slot.registered ? ' <span class="reg-badge">Reg</span>' : "";
       labelDiv.innerHTML = `
         <span class="slot-side">Slot ${side} (Lato ${side})</span>
-        <span class="slot-player">${isOccupied ? escapeHtml(slot.nickname) : "Libero"}</span>
+        <span class="slot-player">${isOccupied ? escapeHtml(slot.nickname) + regTag : "Libero"}</span>
       `;
       row.appendChild(labelDiv);
 
@@ -192,7 +290,7 @@ function renderLobby(rooms) {
         btn.className = isMine ? "btn btn-secondary btn-sm" : "btn btn-primary btn-sm";
         btn.textContent = isMine ? "Entra" : "Tick / Entra";
         btn.addEventListener("click", () => {
-          if (nicknameInput.value.trim() && nicknameInput.value.trim() !== savedNickname) {
+          if (!isRegistered && nicknameInput.value.trim() && nicknameInput.value.trim() !== savedNickname) {
             saveNickname();
           }
           sendWs({ type: "claim_slot", roomId: room.id, side });
@@ -326,15 +424,45 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function renderOnlinePlayers(players) {
+  onlineCountEl.textContent = String(players.length);
+  onlinePlayersList.innerHTML = "";
+  if (players.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "muted";
+    empty.textContent = "Nessun giocatore connesso.";
+    onlinePlayersList.appendChild(empty);
+    return;
+  }
+  for (const p of players) {
+    const li = document.createElement("li");
+    li.className = "online-player-item";
+    const badge = p.registered
+      ? '<span class="reg-badge">Registrato</span>'
+      : '<span class="guest-badge">Ospite</span>';
+    li.innerHTML = `
+      <div class="online-player-main">
+        <span class="online-player-name">${escapeHtml(p.nickname)}</span>
+        ${badge}
+      </div>
+      <span class="online-player-loc">${escapeHtml(p.location || "In Lobby")}</span>
+    `;
+    onlinePlayersList.appendChild(li);
+  }
+}
+
 function connectWebSocket() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const url = `${proto}//${location.host}/ws?player_id=${encodeURIComponent(playerId)}`;
+  let url = `${proto}//${location.host}/ws?player_id=${encodeURIComponent(playerId)}`;
+  if (authToken) {
+    url += `&token=${encodeURIComponent(authToken)}`;
+  }
   ws = new WebSocket(url);
 
   ws.addEventListener("open", () => {
     connStatusEl.textContent = "Connesso";
     connStatusEl.className = "status-pill online";
-    if (savedNickname) {
+    if (!authToken && savedNickname) {
       sendWs({ type: "set_nickname", nickname: savedNickname });
     }
   });
@@ -348,10 +476,30 @@ function connectWebSocket() {
   ws.addEventListener("message", (event) => {
     const data = JSON.parse(event.data);
     if (data.type === "welcome") {
-      if (data.nickname && !savedNickname) {
-        nicknameInput.value = data.nickname;
+      if (!data.registered && authToken) {
+        authToken = "";
+        localStorage.removeItem(STORAGE_AUTH_TOKEN);
       }
+      updateAuthUI(data.nickname, data.registered);
       renderLobby(data.rooms);
+      if (Array.isArray(data.onlinePlayers)) {
+        renderOnlinePlayers(data.onlinePlayers);
+      }
+    } else if (data.type === "auth_state") {
+      updateAuthUI(data.nickname, data.registered);
+    } else if (data.type === "nickname_ack") {
+      savedNickname = data.nickname;
+      localStorage.setItem(STORAGE_NICKNAME, data.nickname);
+      nicknameInput.value = data.nickname;
+      showToast(`Nickname aggiornato: ${data.nickname}`);
+    } else if (data.type === "nickname_error") {
+      showToast(data.message);
+      nicknameInput.value = savedNickname;
+      if (data.code === "reserved") {
+        openAuthModal("login", data.nickname || "");
+      }
+    } else if (data.type === "online_players") {
+      renderOnlinePlayers(data.players || []);
     } else if (data.type === "lobby_state") {
       renderLobby(data.rooms);
     } else if (data.type === "room_state") {

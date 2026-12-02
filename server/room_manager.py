@@ -27,6 +27,7 @@ class SlotState:
     side: Side
     player_id: str | None = None
     nickname: str | None = None
+    registered: bool = False
     ready: bool = False
     connected: bool = False
 
@@ -35,6 +36,7 @@ class SlotState:
             "side": self.side,
             "playerId": self.player_id,
             "nickname": self.nickname,
+            "registered": self.registered,
             "ready": self.ready,
             "connected": self.connected,
         }
@@ -108,14 +110,17 @@ class RoomManager:
             for i in range(1, num_rooms + 1)
         }
         self.nicknames: dict[str, str] = {}
+        self.registered_players: dict[str, bool] = {}
 
-    def set_nickname(self, player_id: str, nickname: str) -> str:
+    def set_nickname(self, player_id: str, nickname: str, registered: bool = False) -> str:
         clean = nickname.strip()[:24] or f"Giocatore-{player_id[:4]}"
         self.nicknames[player_id] = clean
+        self.registered_players[player_id] = registered
         for room in self.rooms.values():
             for slot in room.slots.values():
                 if slot.player_id == player_id:
                     slot.nickname = clean
+                    slot.registered = registered
         return clean
 
     def find_player_room(self, player_id: str) -> tuple[Room, Side] | None:
@@ -150,6 +155,7 @@ class RoomManager:
 
         target_slot.player_id = player_id
         target_slot.nickname = self.nicknames.get(player_id, f"Giocatore-{player_id[:4]}")
+        target_slot.registered = bool(self.registered_players.get(player_id, False))
         target_slot.ready = False
         target_slot.connected = True
         return True, None
@@ -179,6 +185,7 @@ class RoomManager:
         slot = room.slots[side]
         slot.player_id = None
         slot.nickname = None
+        slot.registered = False
         slot.ready = False
         slot.connected = False
 

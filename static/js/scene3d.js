@@ -215,6 +215,7 @@ export class LaBocaScene3D {
       cube.userData.pieceId = piece.id;
 
       const edges = new THREE.LineSegments(edgesGeo, edgeMat);
+      edges.raycast = () => {};
       cube.add(edges);
       group.add(cube);
     }
@@ -236,6 +237,7 @@ export class LaBocaScene3D {
 
   _bindEvents() {
     const dom = this.renderer.domElement;
+    dom.style.touchAction = "none";
     dom.addEventListener("contextmenu", (e) => e.preventDefault());
 
     dom.addEventListener("pointerdown", (e) => {
@@ -251,15 +253,23 @@ export class LaBocaScene3D {
       if (e.button === 0) {
         this.raycaster.setFromCamera(this.pointerNdc, this.camera);
         const hits = this.raycaster.intersectObjects(this.piecesRoot.children, true);
-        if (hits.length > 0) {
-          const pieceId = hits[0].object.userData.pieceId;
-          if (pieceId) {
-            this.dragMode = "piece";
-            this.dragPieceId = pieceId;
-            this.lastMoveCell = null;
-            this.callbacks.onSelectPiece(pieceId);
-            return;
+        let pieceId = null;
+        for (const hit of hits) {
+          let obj = hit.object;
+          while (obj && !obj.userData?.pieceId) {
+            obj = obj.parent;
           }
+          if (obj?.userData?.pieceId) {
+            pieceId = obj.userData.pieceId;
+            break;
+          }
+        }
+        if (pieceId) {
+          this.dragMode = "piece";
+          this.dragPieceId = pieceId;
+          this.lastMoveCell = null;
+          this.callbacks.onSelectPiece(pieceId);
+          return;
         }
         // Clicked empty space: allow orbiting & release any selected piece on simple click
         this.dragMode = "orbit";

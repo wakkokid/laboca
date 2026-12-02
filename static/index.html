@@ -22,9 +22,15 @@
     </div>
     <div class="topbar-right">
       <span id="connection-status" class="status-pill offline">Disconnesso</span>
-      <div class="nickname-box">
+      <div id="guest-nickname-box" class="nickname-box">
         <input id="nickname-input" type="text" maxlength="24" placeholder="Il tuo nickname..." />
         <button id="nickname-save" class="btn btn-secondary btn-sm">Salva</button>
+        <button id="btn-open-auth" class="btn btn-primary btn-sm">Accedi / Registrati</button>
+      </div>
+      <div id="auth-user-box" class="auth-user-box hidden">
+        <span id="auth-nickname-display" class="auth-nick"></span>
+        <span class="reg-badge">Registrato</span>
+        <button id="btn-logout" class="btn btn-secondary btn-sm">Esci</button>
       </div>
     </div>
   </header>
@@ -35,7 +41,16 @@
       <h1>Stanze Disponibili</h1>
       <p>Scegli una stanza, occupate entrambi gli slot (Lato A e Lato B) e mettete il <strong>tick</strong> per iniziare.</p>
     </section>
-    <section id="rooms-grid" class="rooms-grid"></section>
+    <div class="lobby-content">
+      <section id="rooms-grid" class="rooms-grid"></section>
+      <aside class="online-panel">
+        <div class="online-panel-header">
+          <h2>Giocatori Online</h2>
+          <span id="online-count" class="online-count-badge">0</span>
+        </div>
+        <ul id="online-players-list" class="online-players-list"></ul>
+      </aside>
+    </div>
   </main>
 
   <!-- Waiting / Game View -->
@@ -123,6 +138,31 @@
         <button id="btn-play-again" class="btn btn-primary">Nuova Partita</button>
         <button id="btn-win-lobby" class="btn btn-secondary">Torna alla Lobby</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Login / Register) -->
+  <div id="auth-modal" class="modal-backdrop hidden">
+    <div class="modal-card auth-modal-card">
+      <div class="auth-tabs">
+        <button id="tab-login" type="button" class="auth-tab active">Accedi</button>
+        <button id="tab-register" type="button" class="auth-tab">Registrati</button>
+      </div>
+      <form id="auth-form" class="auth-form">
+        <label class="auth-field">
+          <span>Nickname</span>
+          <input id="auth-nickname" type="text" minlength="2" maxlength="24" required autocomplete="username" placeholder="Es. Mario" />
+        </label>
+        <label class="auth-field">
+          <span>Password</span>
+          <input id="auth-password" type="password" minlength="6" maxlength="128" required autocomplete="current-password" placeholder="Minimo 6 caratteri" />
+        </label>
+        <p id="auth-error" class="auth-error hidden"></p>
+        <div class="modal-actions">
+          <button id="btn-auth-submit" type="submit" class="btn btn-primary">Accedi</button>
+          <button id="btn-auth-close" type="button" class="btn btn-secondary">Annulla</button>
+        </div>
+      </form>
     </div>
   </div>
 
