@@ -333,8 +333,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                         await hub.send_json(player_id, {"type": "error", "message": err})
                     if room is not None:
                         await hub.broadcast_room(room)
-                        if room.status == "won":
-                            await hub.broadcast_lobby(manager)
+
+                elif msg_type == "set_difficulty":
+                    room, err = manager.set_next_difficulty(player_id, data.get("difficulty"))
+                    if err:
+                        await hub.send_json(player_id, {"type": "error", "message": err})
+                    if room is not None:
+                        await hub.broadcast_room(room)
 
                 elif msg_type == "return_to_reserve":
                     room, err = manager.return_to_reserve(player_id, str(data.get("pieceId", "")))

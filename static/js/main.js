@@ -1,4 +1,4 @@
-import { LaBocaScene3D } from "./scene3d.js?v=5";
+import { LaBocaScene3D } from "./scene3d.js?v=6";
 import { SphereControls } from "./sphere_controls.js?v=2";
 
 const STORAGE_PLAYER_ID = "laboca_player_id";
@@ -57,6 +57,8 @@ const waitSlotB = document.getElementById("wait-slot-B");
 const readyCheckbox = document.getElementById("room-ready-checkbox");
 const cardTitleEl = document.getElementById("card-title");
 const cardDifficultyBadgeEl = document.getElementById("card-difficulty-badge");
+const difficultyPickerEl = document.getElementById("difficulty-picker");
+const nextDiffHintEl = document.getElementById("next-diff-hint");
 const cardSideLabelEl = document.getElementById("card-side-label");
 const cardGridEl = document.getElementById("card-grid");
 const chatMessagesEl = document.getElementById("chat-messages");
@@ -68,6 +70,11 @@ const victoryTitleEl = document.getElementById("victory-title");
 const victorySubtitleEl = document.getElementById("victory-subtitle");
 const winCardTitle = document.getElementById("win-card-title");
 const winElapsed = document.getElementById("win-elapsed");
+const confirmModal = document.getElementById("confirm-modal");
+const confirmTitleEl = document.getElementById("confirm-title");
+const confirmMessageEl = document.getElementById("confirm-message");
+const btnConfirmOk = document.getElementById("btn-confirm-ok");
+const btnConfirmCancel = document.getElementById("btn-confirm-cancel");
 const toastEl = document.getElementById("toast");
 
 nicknameInput.value = savedNickname;
@@ -130,16 +137,57 @@ document.getElementById("cam-front").addEventListener("click", () => scene3d.set
 document.getElementById("cam-right-45").addEventListener("click", () => scene3d.setCameraPreset("right45"));
 document.getElementById("cam-up-60").addEventListener("click", () => scene3d.setCameraPreset("up60"));
 
+let pendingConfirmAction = null;
+
+function openConfirm(title, message, onConfirm) {
+  confirmTitleEl.textContent = title;
+  confirmMessageEl.textContent = message;
+  pendingConfirmAction = onConfirm;
+  confirmModal.classList.remove("hidden");
+}
+
+btnConfirmOk.addEventListener("click", () => {
+  confirmModal.classList.add("hidden");
+  const act = pendingConfirmAction;
+  pendingConfirmAction = null;
+  if (act) act();
+});
+
+btnConfirmCancel.addEventListener("click", () => {
+  confirmModal.classList.add("hidden");
+  pendingConfirmAction = null;
+});
+
 // Room Actions
 document.getElementById("btn-leave-room").addEventListener("click", () => {
   sendWs({ type: "leave_room" });
 });
 document.getElementById("btn-finish").addEventListener("click", () => {
-  sendWs({ type: "finish_game" });
+  openConfirm(
+    "Confermi di aver finito?",
+    "Verrà verificata la soluzione: se non corrisponde alla carta o ci sono sbalzi, la partita sarà persa.",
+    () => sendWs({ type: "finish_game" })
+  );
 });
 document.getElementById("btn-clear-base").addEventListener("click", () => {
-  sendWs({ type: "clear_base" });
+  openConfirm(
+    "Svuotare la base?",
+    "Tutti i pezzi sulla Base torneranno nella Riserva.",
+    () => sendWs({ type: "clear_base" })
+  );
 });
+cardDifficultyBadgeEl.addEventListener("click", () => {
+  difficultyPickerEl.classList.toggle("hidden");
+});
+for (const btn of difficultyPickerEl.querySelectorAll(".diff-option")) {
+  btn.addEventListener("click", () => {
+    const diff = btn.dataset.diff || "random";
+    sendWs({ type: "set_difficulty", difficulty: diff });
+    difficultyPickerEl.classList.add("hidden");
+    const label = DIFFICULTY_LABELS[diff] || "Casuale";
+    showToast(`Prossime partite impostate su: ${label}`);
+  });
+}
 document.getElementById("btn-play-again").addEventListener("click", () => {
   victoryModal.classList.add("hidden");
   sendWs({ type: "play_again" });
@@ -354,7 +402,7 @@ function renderRoom(room) {
     victoryModal.classList.add("hidden");
   }
 
-  renderCard(room.card);
+  renderCard(room.card, room.nextDifficulty || "random");
   scene3d.updatePieces(room.pieces);
 
   const mine = room.pieces.find((p) => p.lockedBy === room.mySide);
@@ -379,17 +427,29 @@ function renderWaitSlot(el, side, slot) {
 }
 
 const DIFFICULTY_LABELS = {
+  random: "Casuale",
   easy: "Facile",
   medium: "Media",
   hard: "Difficile",
 };
 
-function renderCard(card) {
+function renderCard(card, nextDifficulty = "random") {
   cardTitleEl.textContent = card.title;
   const diff = card.difficulty || "medium";
   cardDifficultyBadgeEl.textContent = DIFFICULTY_LABELS[diff] || diff;
-  cardDifficultyBadgeEl.className = `diff-badge diff-${diff}`;
+  cardDifficultyBadgeEl.className = `diff-badge diff-${diff} diff-btn`;
   cardSideLabelEl.textContent = `Vista Lato ${card.side}`;
+
+  for (const btn of difficultyPickerEl.querySelectorAll(".diff-option")) {
+    btn.classList.toggle("active", btn.dataset.diff === nextDifficulty);
+  }
+  if (nextDifficulty !== "random") {
+    nextDiffHintEl.textContent = `Prossime partite: ${DIFFICULTY_LABELS[nextDifficulty] || nextDifficulty}`;
+    nextDiffHintEl.classList.remove("hidden");
+  } else {
+    nextDiffHintEl.classList.add("hidden");
+  }
+
   cardGridEl.innerHTML = "";
 
   // Render top row (z = height-1) down to bottom row (z = 0)

@@ -153,3 +153,36 @@ def test_finish_game_won_and_lost():
     room_won = mgr.finish_game("p2")
     assert room_won is not None
     assert room_won.status == "won"
+
+
+def test_no_auto_win_on_release_and_next_difficulty():
+    from server.card_store import load_card_store
+    from server.game_logic import CARD_1
+
+    store = load_card_store()
+    mgr = RoomManager(num_rooms=1, card_store=store)
+    mgr.claim_slot("p1", "room-1", "A")
+    mgr.claim_slot("p2", "room-1", "B")
+    mgr.toggle_ready("p1", True)
+    room = mgr.toggle_ready("p2", True)
+    assert room is not None and room.status == "playing"
+
+    # Even if pieces match the card, releasing a piece must NOT auto-win
+    room.card = CARD_1
+    room.pieces = _build_card_1_solution()
+    room.pieces["brown_1"].locked_by = "A"
+    room_after_rel, err = mgr.release_piece("p1", "brown_1")
+    assert err is None and room_after_rel is not None
+    assert room_after_rel.status == "playing"
+
+    # Clicking Finito! (finish_game) verifies and wins
+    room_won = mgr.finish_game("p1")
+    assert room_won is not None and room_won.status == "won"
+
+    # Setting next difficulty to "hard" draws a hard card on play_again
+    _, err_d = mgr.set_next_difficulty("p1", "hard")
+    assert err_d is None
+    room_hard = mgr.play_again("p1")
+    assert room_hard is not None
+    assert room_hard.card.difficulty == "hard"
+    assert room_hard.to_room_dict_for_side("A")["nextDifficulty"] == "hard"

@@ -840,3 +840,68 @@ input[type="password"]:focus {
 .btn-success:hover {
   background: #16a34a;
 }
+
+.diff-btn {
+  cursor: pointer;
+  transition: transform 0.1s, filter 0.15s;
+}
+
+.diff-btn:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+.difficulty-picker {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.difficulty-picker-label {
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.difficulty-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.diff-option {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.diff-option:hover {
+  color: var(--text);
+}
+
+.diff-option.active {
+  background: rgba(56, 189, 248, 0.2);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.next-diff-hint {
+  display: block;
+  margin-top: 4px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.confirm-modal-card {
+  width: min(360px, 92vw);
+}

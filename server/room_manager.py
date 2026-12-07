@@ -59,6 +59,7 @@ class Room:
     elapsed_seconds: float | None = None
     chat: list[dict[str, Any]] = field(default_factory=list)
     recent_card_ids: list[str] = field(default_factory=list)
+    next_difficulty: str | None = None
 
     def get_player_side(self, player_id: str) -> Side | None:
         for side, slot in self.slots.items():
@@ -83,6 +84,7 @@ class Room:
             "slots": {s: slot.to_dict() for s, slot in self.slots.items()},
             "pieces": [p.to_dict() for p in self.pieces.values()],
             "card": self.card.to_dict_for_side(side),
+            "nextDifficulty": self.next_difficulty or "random",
             "startedAt": self.started_at,
             "elapsedSeconds": self.elapsed_seconds,
             "chat": self.chat[-100:],
@@ -179,7 +181,10 @@ class RoomManager:
             and room.slots["A"].ready
             and room.slots["B"].ready
         ):
-            next_card = self.card_store.draw_card(recent_ids=room.recent_card_ids)
+            next_card = self.card_store.draw_card(
+                recent_ids=room.recent_card_ids,
+                difficulty=room.next_difficulty,
+            )
             room.start_game(next_card)
         return room
 
@@ -291,10 +296,6 @@ class RoomManager:
 
         piece.locked_by = None
         apply_gravity(room.pieces)
-        if check_victory(room.pieces, room.card):
-            room.status = "won"
-            if room.started_at is not None:
-                room.elapsed_seconds = round(time.time() - room.started_at, 1)
         return room, None
 
     def return_to_reserve(self, player_id: str, piece_id: str) -> tuple[Room | None, str | None]:
@@ -350,13 +351,29 @@ class RoomManager:
             room.status = "lost"
         return room
 
+    def set_next_difficulty(self, player_id: str, difficulty: str | None) -> tuple[Room | None, str | None]:
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, _ = found
+        if difficulty in (None, "", "random"):
+            room.next_difficulty = None
+        elif difficulty in ("easy", "medium", "hard"):
+            room.next_difficulty = difficulty
+        else:
+            return room, "Difficoltà non valida."
+        return room, None
+
     def play_again(self, player_id: str) -> Room | None:
         found = self.find_player_room(player_id)
         if found is None:
             return None
         room, _ = found
         if room.slots["A"].player_id and room.slots["B"].player_id:
-            next_card = self.card_store.draw_card(recent_ids=room.recent_card_ids)
+            next_card = self.card_store.draw_card(
+                recent_ids=room.recent_card_ids,
+                difficulty=room.next_difficulty,
+            )
             room.start_game(next_card)
         return room
 

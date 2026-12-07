@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>La Boca Online — Cooperativo 2 Giocatori</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2" />
+  <link rel="stylesheet" href="/static/styles.css?v=6" />
   <script type="importmap">
     {
       "imports": {
@@ -109,12 +109,24 @@
         <div class="panel-header">
           <div class="card-title-group">
             <h3 id="card-title">Carta #1</h3>
-            <span id="card-difficulty-badge" class="diff-badge diff-medium">Media</span>
+            <button id="card-difficulty-badge" type="button" class="diff-badge diff-medium diff-btn" title="Clicca per impostare la difficoltà delle prossime partite">Media</button>
           </div>
           <span id="card-side-label" class="muted">Vista Lato A</span>
         </div>
+        <div id="difficulty-picker" class="difficulty-picker hidden">
+          <span class="difficulty-picker-label">Prossime partite:</span>
+          <div class="difficulty-options">
+            <button type="button" class="diff-option active" data-diff="random">Casuale</button>
+            <button type="button" class="diff-option" data-diff="easy">Facile</button>
+            <button type="button" class="diff-option" data-diff="medium">Media</button>
+            <button type="button" class="diff-option" data-diff="hard">Difficile</button>
+          </div>
+        </div>
         <div id="card-grid" class="card-grid"></div>
-        <p class="card-note">Vedi solo il tuo lato. Comunica in chat per incastrare i pezzi senza sbalzi!</p>
+        <p class="card-note">
+          Vedi solo il tuo lato. Comunica in chat per incastrare i pezzi senza sbalzi!
+          <span id="next-diff-hint" class="next-diff-hint hidden"></span>
+        </p>
       </div>
 
       <!-- Chat Box -->
@@ -170,9 +182,21 @@
     </div>
   </div>
 
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="modal-backdrop hidden">
+    <div class="modal-card confirm-modal-card">
+      <h2 id="confirm-title">Conferma</h2>
+      <p id="confirm-message"></p>
+      <div class="modal-actions">
+        <button id="btn-confirm-ok" type="button" class="btn btn-primary">Conferma</button>
+        <button id="btn-confirm-cancel" type="button" class="btn btn-secondary">Annulla</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/static/js/main.js?v=5"></script>
+  <script type="module" src="/static/js/main.js?v=6"></script>
 </body>
 </html>

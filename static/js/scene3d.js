@@ -249,8 +249,10 @@ export class LaBocaScene3D {
       const cz = -(Math.min(...ys) + Math.max(...ys)) / 2;
       const topY = Math.max(...zs) + 1.25;
 
+      const handTint = piece.lockedBy === "A" ? 0x38bdf8 : 0xfbbf24;
       const handMat = new THREE.SpriteMaterial({
         map: this.partnerHandTexture,
+        color: handTint,
         transparent: true,
         depthTest: false,
       });
