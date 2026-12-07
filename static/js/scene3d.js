@@ -77,8 +77,77 @@ export class LaBocaScene3D {
     this.piecesRoot = new THREE.Group();
     this.scene.add(this.piecesRoot);
 
+    this.partnerHandTexture = this._createCartoonHandTexture();
+
     this.resizeObserver = new ResizeObserver(() => this._onResize());
     this.resizeObserver.observe(this.container);
+  }
+
+  _createCartoonHandTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 160;
+    canvas.height = 160;
+    const ctx = canvas.getContext("2d");
+
+    // Soft amber glow behind the hand
+    const glow = ctx.createRadialGradient(80, 78, 14, 80, 78, 72);
+    glow.addColorStop(0, "rgba(245, 158, 11, 0.55)");
+    glow.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(80, 78, 72, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Cartoon pinching hand (chess-piece grab pose from above)
+    ctx.fillStyle = "#fef3c7";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 6;
+
+    ctx.beginPath();
+    // Wrist base
+    ctx.moveTo(62, 34);
+    ctx.lineTo(98, 34);
+    // Outer right edge -> pinky/ring curled side
+    ctx.quadraticCurveTo(116, 48, 118, 74);
+    // Index/middle fingers reaching down to pinch
+    ctx.quadraticCurveTo(120, 104, 102, 128);
+    ctx.quadraticCurveTo(93, 138, 86, 126);
+    ctx.quadraticCurveTo(92, 108, 88, 92);
+    // Gap between pinching fingers
+    ctx.quadraticCurveTo(80, 86, 72, 94);
+    // Thumb reaching down-right to pinch
+    ctx.quadraticCurveTo(68, 112, 74, 126);
+    ctx.quadraticCurveTo(66, 138, 56, 126);
+    ctx.quadraticCurveTo(40, 104, 42, 74);
+    ctx.quadraticCurveTo(44, 48, 62, 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner finger crease lines for cartoon readability
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(96, 62);
+    ctx.quadraticCurveTo(104, 80, 102, 98);
+    ctx.moveTo(62, 66);
+    ctx.quadraticCurveTo(56, 82, 58, 96);
+    ctx.stroke();
+
+    // Amber cuff on wrist
+    ctx.fillStyle = "#f59e0b";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(54, 16, 52, 22, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
   _buildBoard() {
@@ -199,13 +268,22 @@ export class LaBocaScene3D {
 
     const isDarkPiece = piece.colorName === "black";
     const edgeMat = new THREE.LineBasicMaterial({
-      color: isMine ? 0xffffff : isDarkPiece ? 0x94a3b8 : 0x0f172a,
+      color: isMine ? 0xffffff : isPartner ? 0xfbbf24 : isDarkPiece ? 0x94a3b8 : 0x0f172a,
       transparent: true,
-      opacity: isMine ? 0.95 : isDarkPiece ? 0.75 : 0.45,
+      opacity: isMine || isPartner ? 0.95 : isDarkPiece ? 0.75 : 0.45,
     });
 
     const boxGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
     const edgesGeo = new THREE.EdgesGeometry(boxGeo);
+    const auraGeo = isPartner ? new THREE.BoxGeometry(1.12, 1.12, 1.12) : null;
+    const auraMat = isPartner
+      ? new THREE.MeshBasicMaterial({
+          color: 0xf59e0b,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        })
+      : null;
 
     for (const [dx, dy, dz] of piece.voxels) {
       const cube = new THREE.Mesh(boxGeo, mat);
@@ -218,7 +296,39 @@ export class LaBocaScene3D {
       const edges = new THREE.LineSegments(edgesGeo, edgeMat);
       edges.raycast = () => {};
       cube.add(edges);
+
+      if (isPartner && auraGeo && auraMat) {
+        const aura = new THREE.Mesh(auraGeo, auraMat);
+        aura.position.copy(cube.position);
+        aura.raycast = () => {};
+        aura.userData.isPartnerAura = true;
+        group.add(aura);
+      }
+
       group.add(cube);
+    }
+
+    if (isPartner) {
+      const xs = piece.voxels.map((v) => v[0]);
+      const ys = piece.voxels.map((v) => v[1]);
+      const zs = piece.voxels.map((v) => v[2]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+      const cz = -(Math.min(...ys) + Math.max(...ys)) / 2;
+      const topY = Math.max(...zs) + 1.25;
+
+      const handMat = new THREE.SpriteMaterial({
+        map: this.partnerHandTexture,
+        transparent: true,
+        depthTest: false,
+      });
+      const handSprite = new THREE.Sprite(handMat);
+      handSprite.position.set(cx, topY, cz);
+      handSprite.scale.set(1.45, 1.45, 1);
+      handSprite.renderOrder = 999;
+      handSprite.raycast = () => {};
+      handSprite.userData.isPartnerHand = true;
+      handSprite.userData.baseY = topY;
+      group.add(handSprite);
     }
 
     if (piece.onBase) {
@@ -385,6 +495,18 @@ export class LaBocaScene3D {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
+    const t = performance.now() * 0.004;
+    for (const group of this.pieceGroups.values()) {
+      for (const child of group.children) {
+        if (child.userData.isPartnerHand) {
+          child.position.y = child.userData.baseY + Math.sin(t) * 0.11;
+        } else if (child.userData.isPartnerAura) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
+          child.material.opacity = 0.18 + 0.16 * pulse;
+          child.scale.setScalar(1.0 + 0.045 * pulse);
+        }
+      }
+    }
     this._updateCamera();
     this.renderer.render(this.scene, this.camera);
   }
