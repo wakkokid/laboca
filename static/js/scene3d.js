@@ -259,28 +259,27 @@ export class LaBocaScene3D {
     }
 
     const isMine = piece.lockedBy === this.mySide;
-    const isPartner = piece.lockedBy && piece.lockedBy !== this.mySide;
+    const isPartner = Boolean(piece.lockedBy && piece.lockedBy !== this.mySide);
+    const isLocked = isMine || isPartner;
 
     const baseColor = new THREE.Color(piece.hexColor);
     const mat = new THREE.MeshStandardMaterial({
       color: baseColor,
       roughness: 0.45,
       metalness: 0.08,
-      emissive: isMine ? new THREE.Color(0x38bdf8) : new THREE.Color(0x000000),
-      emissiveIntensity: isMine ? 0.35 : 0,
     });
 
     const isDarkPiece = piece.colorName === "black";
     const edgeMat = new THREE.LineBasicMaterial({
-      color: isMine || isPartner ? 0xffffff : isDarkPiece ? 0x94a3b8 : 0x0f172a,
+      color: isLocked ? 0xffffff : isDarkPiece ? 0x94a3b8 : 0x0f172a,
       transparent: true,
-      opacity: isMine || isPartner ? 0.95 : isDarkPiece ? 0.75 : 0.45,
+      opacity: isLocked ? 0.95 : isDarkPiece ? 0.75 : 0.45,
     });
 
     const boxGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
     const edgesGeo = new THREE.EdgesGeometry(boxGeo);
-    const auraGeo = isPartner ? new THREE.BoxGeometry(1.12, 1.12, 1.12) : null;
-    const auraMat = isPartner
+    const auraGeo = isLocked ? new THREE.BoxGeometry(1.12, 1.12, 1.12) : null;
+    const auraMat = isLocked
       ? new THREE.MeshBasicMaterial({
           color: 0xffffff,
           transparent: true,
@@ -301,7 +300,7 @@ export class LaBocaScene3D {
       edges.raycast = () => {};
       cube.add(edges);
 
-      if (isPartner && auraGeo && auraMat) {
+      if (isLocked && auraGeo && auraMat) {
         const aura = new THREE.Mesh(auraGeo, auraMat);
         aura.position.copy(cube.position);
         aura.raycast = () => {};
@@ -312,7 +311,7 @@ export class LaBocaScene3D {
       group.add(cube);
     }
 
-    if (isPartner) {
+    if (isLocked) {
       const xs = piece.voxels.map((v) => v[0]);
       const ys = piece.voxels.map((v) => v[1]);
       const zs = piece.voxels.map((v) => v[2]);
