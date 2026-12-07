@@ -429,18 +429,19 @@ input[type="text"]:focus {
 
 .sphere-btn {
   cursor: pointer;
-  transition: transform 0.1s;
+  transition: filter 0.12s;
 }
 
-.sphere-btn:hover circle,
-.sphere-btn:hover path.btn-bg {
-  fill: #38bdf8;
+.sphere-btn:hover {
+  filter: drop-shadow(0 0 6px rgba(248, 250, 252, 0.55));
 }
 
-.sphere-btn:hover text,
-.sphere-btn:hover path.arrow-icon {
-  fill: #0f172a;
-  stroke: #0f172a;
+.sphere-btn:hover path.arc-shaft {
+  stroke: #ffffff;
+}
+
+.sphere-btn:hover path.arc-head {
+  fill: #ffffff;
 }
 
 .sphere-actions {

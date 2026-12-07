@@ -1,5 +1,5 @@
 import { LaBocaScene3D } from "./scene3d.js?v=6";
-import { SphereControls } from "./sphere_controls.js?v=2";
+import { SphereControls } from "./sphere_controls.js?v=7";
 
 const STORAGE_PLAYER_ID = "laboca_player_id";
 const STORAGE_NICKNAME = "laboca_nickname";
