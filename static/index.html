@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>La Boca Online — Cooperativo 2 Giocatori</title>
-  <link rel="stylesheet" href="/static/styles.css?v=10" />
+  <link rel="stylesheet" href="/static/styles.css?v=11" />
   <script type="importmap">
     {
       "imports": {
@@ -22,6 +22,10 @@
     </div>
     <div class="topbar-right">
       <span id="connection-status" class="status-pill offline">Disconnesso</span>
+      <label class="colorblind-toggle" title="Mostra lettere e texture sui pezzi e sulla carta">
+        <input id="colorblind-checkbox" type="checkbox" />
+        <span>Daltonico</span>
+      </label>
       <div id="guest-nickname-box" class="nickname-box">
         <input id="nickname-input" type="text" maxlength="24" placeholder="Il tuo nickname..." />
         <button id="nickname-save" class="btn btn-secondary btn-sm">Salva</button>
@@ -207,6 +211,6 @@
   <!-- Toast notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/static/js/main.js?v=10"></script>
+  <script type="module" src="/static/js/main.js?v=11"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createPieceFaceCanvas } from "./colorblind.js?v=11";
 
 const RESERVE_SLOTS = [
   [-4.3, -2.5],
@@ -22,6 +23,8 @@ export class LaBocaScene3D {
     this.piecesData = [];
     this.pieceGroups = new Map();
     this.reserveIndexById = new Map();
+    this.colorblindMode = false;
+    this.colorblindTextures = new Map();
 
     // Camera orbit state (degrees relative to player's front axis)
     this.azimuthDeg = 0;
@@ -141,6 +144,25 @@ export class LaBocaScene3D {
     this.mySide = side || "A";
   }
 
+  setColorblindMode(enabled) {
+    this.colorblindMode = Boolean(enabled);
+    if (this.piecesData.length > 0) {
+      this.updatePieces(this.piecesData);
+    }
+  }
+
+  _getColorblindTexture(hexColor) {
+    const key = hexColor.toLowerCase();
+    if (this.colorblindTextures.has(key)) {
+      return this.colorblindTextures.get(key);
+    }
+    const canvas = createPieceFaceCanvas(hexColor, { size: 128, includeLetter: true });
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.colorblindTextures.set(key, tex);
+    return tex;
+  }
+
   setCameraPreset(preset) {
     if (preset === "front") {
       this.targetAzimuthDeg = 0;
@@ -193,11 +215,17 @@ export class LaBocaScene3D {
     const isLocked = isMine || isPartner;
 
     const baseColor = new THREE.Color(piece.hexColor);
-    const mat = new THREE.MeshStandardMaterial({
-      color: baseColor,
-      roughness: 0.45,
-      metalness: 0.08,
-    });
+    const mat = this.colorblindMode
+      ? new THREE.MeshStandardMaterial({
+          map: this._getColorblindTexture(piece.hexColor),
+          roughness: 0.45,
+          metalness: 0.08,
+        })
+      : new THREE.MeshStandardMaterial({
+          color: baseColor,
+          roughness: 0.45,
+          metalness: 0.08,
+        });
 
     const isDarkPiece = piece.colorName === "black";
     const edgeMat = new THREE.LineBasicMaterial({

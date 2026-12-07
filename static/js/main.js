@@ -1,9 +1,11 @@
-import { LaBocaScene3D } from "./scene3d.js?v=6";
+import { LaBocaScene3D } from "./scene3d.js?v=11";
 import { SphereControls } from "./sphere_controls.js?v=8";
+import { PIECE_ACCESSIBILITY, getCardCellPatternDataUrl } from "./colorblind.js?v=11";
 
 const STORAGE_PLAYER_ID = "laboca_player_id";
 const STORAGE_NICKNAME = "laboca_nickname";
 const STORAGE_AUTH_TOKEN = "laboca_auth_token";
+const STORAGE_COLORBLIND = "laboca_colorblind";
 
 function getOrCreatePlayerId() {
   let pid = sessionStorage.getItem(STORAGE_PLAYER_ID);
@@ -17,6 +19,7 @@ function getOrCreatePlayerId() {
 const playerId = getOrCreatePlayerId();
 let savedNickname = localStorage.getItem(STORAGE_NICKNAME) || "";
 let authToken = localStorage.getItem(STORAGE_AUTH_TOKEN) || "";
+let colorblindMode = localStorage.getItem(STORAGE_COLORBLIND) === "1";
 let isRegistered = false;
 let authMode = "login"; // "login" | "register"
 let currentRoom = null;
@@ -26,6 +29,7 @@ let timerInterval = null;
 
 // DOM elements
 const connStatusEl = document.getElementById("connection-status");
+const colorblindCheckbox = document.getElementById("colorblind-checkbox");
 const guestNicknameBox = document.getElementById("guest-nickname-box");
 const nicknameInput = document.getElementById("nickname-input");
 const nicknameSaveBtn = document.getElementById("nickname-save");
@@ -116,6 +120,17 @@ const scene3d = new LaBocaScene3D(document.getElementById("canvas-container"), {
       sendWs({ type: "release_piece", pieceId: selectedPieceId });
     }
   },
+});
+
+colorblindCheckbox.checked = colorblindMode;
+scene3d.setColorblindMode(colorblindMode);
+colorblindCheckbox.addEventListener("change", () => {
+  colorblindMode = colorblindCheckbox.checked;
+  localStorage.setItem(STORAGE_COLORBLIND, colorblindMode ? "1" : "0");
+  scene3d.setColorblindMode(colorblindMode);
+  if (currentRoom) {
+    renderCard(currentRoom.card, currentRoom.nextDifficulty || "random");
+  }
 });
 
 const sphereControls = new SphereControls(document.getElementById("sphere-controls-host"), {
@@ -553,6 +568,17 @@ function renderCard(card, nextDifficulty = "random") {
       if (hex) {
         cell.className = "card-cell";
         cell.style.backgroundColor = hex;
+        if (colorblindMode) {
+          cell.style.backgroundImage = `url(${getCardCellPatternDataUrl(hex)})`;
+          cell.style.backgroundSize = "cover";
+          const info = PIECE_ACCESSIBILITY[hex.toLowerCase()];
+          if (info) {
+            const span = document.createElement("span");
+            span.className = "cell-letter";
+            span.textContent = info.letter;
+            cell.appendChild(span);
+          }
+        }
       } else {
         cell.className = "card-cell empty";
       }
