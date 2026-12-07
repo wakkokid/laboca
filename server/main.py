@@ -373,7 +373,19 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                         await hub.broadcast_lobby(manager)
 
                 elif msg_type == "chat_message":
-                    room, chat_msg = manager.add_chat_message(player_id, str(data.get("text", "")))
+                    raw_text = str(data.get("text", "")).strip()
+                    low_text = raw_text.lower()
+                    if low_text.startswith("/card ") or low_text.startswith("/carta "):
+                        arg = raw_text.split(None, 1)[1].strip()
+                        room, err = manager.start_specific_card(player_id, arg)
+                        if err:
+                            await hub.send_json(player_id, {"type": "error", "message": err})
+                        elif room is not None:
+                            await hub.broadcast_room(room)
+                            await hub.broadcast_lobby(manager)
+                        continue
+
+                    room, chat_msg = manager.add_chat_message(player_id, raw_text)
                     if room is not None and chat_msg is not None:
                         for slot in room.slots.values():
                             if slot.player_id:

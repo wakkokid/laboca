@@ -213,3 +213,20 @@ def test_show_solution_only_when_lost_and_valid():
     assert err_sol is None and room_sol is not None
     assert room_sol.showing_solution is True
     assert check_victory(room_sol.pieces, room_sol.card)
+
+
+def test_start_specific_card_command():
+    from server.card_store import load_card_store
+
+    store = load_card_store()
+    mgr = RoomManager(num_rooms=1, card_store=store)
+    mgr.claim_slot("p1", "room-1", "A")
+    mgr.claim_slot("p2", "room-1", "B")
+
+    room, err = mgr.start_specific_card("p1", "37")
+    assert err is None and room is not None
+    assert room.status == "playing"
+    assert room.card.id == "card-37"
+
+    _, err_missing = mgr.start_specific_card("p1", "9999")
+    assert err_missing is not None

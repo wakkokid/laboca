@@ -391,6 +391,26 @@ class RoomManager:
         room.showing_solution = True
         return room, None
 
+    def start_specific_card(self, player_id: str, card_spec: str) -> tuple[Room | None, str | None]:
+        """Start a specific card by number (e.g. '37') or id (e.g. 'card-37')."""
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, _ = found
+        if not (room.slots["A"].player_id and room.slots["B"].player_id):
+            return room, "Servono entrambi i giocatori nella stanza per caricare una carta."
+
+        raw = card_spec.strip().lower().lstrip("#")
+        card_id = f"card-{raw}" if raw.isdigit() else raw
+        card = self.card_store.get(card_id)
+        if card is None:
+            return room, f"Carta '{card_id}' non trovata."
+
+        room.start_game(card)
+        if card.id not in room.recent_card_ids:
+            room.recent_card_ids.append(card.id)
+        return room, None
+
     def set_next_difficulty(self, player_id: str, difficulty: str | None) -> tuple[Room | None, str | None]:
         found = self.find_player_room(player_id)
         if found is None:
