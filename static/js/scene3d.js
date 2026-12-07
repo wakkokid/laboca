@@ -77,81 +77,11 @@ export class LaBocaScene3D {
     this.piecesRoot = new THREE.Group();
     this.scene.add(this.piecesRoot);
 
-    this.partnerHandTexture = this._createCartoonHandTexture();
+    this.partnerHandTexture = new THREE.TextureLoader().load("/static/assets/hand_cartoon.png?v=5");
+    this.partnerHandTexture.colorSpace = THREE.SRGBColorSpace;
 
     this.resizeObserver = new ResizeObserver(() => this._onResize());
     this.resizeObserver.observe(this.container);
-  }
-
-  _createCartoonHandTexture() {
-    const canvas = document.createElement("canvas");
-    canvas.width = 160;
-    canvas.height = 160;
-    const ctx = canvas.getContext("2d");
-
-    // Soft amber glow behind the hand
-    const glow = ctx.createRadialGradient(80, 78, 14, 80, 78, 72);
-    glow.addColorStop(0, "rgba(245, 158, 11, 0.55)");
-    glow.addColorStop(1, "rgba(245, 158, 11, 0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(80, 78, 72, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    // Cartoon pinching hand (chess-piece grab pose from above)
-    ctx.fillStyle = "#fef3c7";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 6;
-
-    ctx.beginPath();
-    // Wrist base
-    ctx.moveTo(62, 34);
-    ctx.lineTo(98, 34);
-    // Outer right edge -> pinky/ring curled side
-    ctx.quadraticCurveTo(116, 48, 118, 74);
-    // Index/middle fingers reaching down to pinch
-    ctx.quadraticCurveTo(120, 104, 102, 128);
-    ctx.quadraticCurveTo(93, 138, 86, 126);
-    ctx.quadraticCurveTo(92, 108, 88, 92);
-    // Gap between pinching fingers
-    ctx.quadraticCurveTo(80, 86, 72, 94);
-    // Thumb reaching down-right to pinch
-    ctx.quadraticCurveTo(68, 112, 74, 126);
-    ctx.quadraticCurveTo(66, 138, 56, 126);
-    ctx.quadraticCurveTo(40, 104, 42, 74);
-    ctx.quadraticCurveTo(44, 48, 62, 34);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Inner finger crease lines for cartoon readability
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(96, 62);
-    ctx.quadraticCurveTo(104, 80, 102, 98);
-    ctx.moveTo(62, 66);
-    ctx.quadraticCurveTo(56, 82, 58, 96);
-    ctx.stroke();
-
-    // Amber cuff on wrist
-    ctx.fillStyle = "#f59e0b";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    if (typeof ctx.roundRect === "function") {
-      ctx.roundRect(54, 16, 52, 22, 8);
-    } else {
-      ctx.rect(54, 16, 52, 22);
-    }
-    ctx.fill();
-    ctx.stroke();
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
   }
 
   _buildBoard() {
