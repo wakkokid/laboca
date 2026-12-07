@@ -505,7 +505,15 @@ input[type="text"]:focus {
 
 .card-cell.empty {
   border-style: dashed;
-  border-color: rgba(148, 163, 184, 0.25);
+  border-color: rgba(148, 163, 184, 0.28);
+  background-color: rgba(30, 41, 59, 0.3);
+  background-image: conic-gradient(
+    rgba(226, 232, 240, 0.26) 90deg,
+    rgba(148, 163, 184, 0.08) 90deg 180deg,
+    rgba(226, 232, 240, 0.26) 180deg 270deg,
+    rgba(148, 163, 184, 0.08) 270deg
+  );
+  background-size: 16.666% 16.666%;
 }
 
 .card-note {
