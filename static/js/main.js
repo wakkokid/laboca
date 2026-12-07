@@ -201,6 +201,73 @@ readyCheckbox.addEventListener("change", () => {
   sendWs({ type: "toggle_ready", ready: readyCheckbox.checked });
 });
 
+// Keyboard shortcuts: WASD/QE to rotate, Arrow keys or Shift+WASD to move by 1 cell
+window.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (
+    !authModal.classList.contains("hidden") ||
+    !confirmModal.classList.contains("hidden") ||
+    !victoryModal.classList.contains("hidden")
+  ) {
+    return;
+  }
+  if (!currentRoom || currentRoom.status !== "playing" || !selectedPieceId) return;
+
+  const key = e.key.toLowerCase();
+  const sideSign = currentRoom.mySide === "B" ? -1 : 1;
+
+  // Move 1 cell: Arrow keys or Shift + W/A/S/D
+  let dx = 0;
+  let dy = 0;
+  let isMove = false;
+  if (e.key === "ArrowUp" || (e.shiftKey && key === "w")) {
+    dy = 1 * sideSign;
+    isMove = true;
+  } else if (e.key === "ArrowDown" || (e.shiftKey && key === "s")) {
+    dy = -1 * sideSign;
+    isMove = true;
+  } else if (e.key === "ArrowLeft" || (e.shiftKey && key === "a")) {
+    dx = -1 * sideSign;
+    isMove = true;
+  } else if (e.key === "ArrowRight" || (e.shiftKey && key === "d")) {
+    dx = 1 * sideSign;
+    isMove = true;
+  }
+
+  if (isMove) {
+    e.preventDefault();
+    const piece = currentRoom.pieces.find((p) => p.id === selectedPieceId);
+    if (!piece) return;
+    const baseX = piece.onBase ? piece.x : 1;
+    const baseY = piece.onBase ? piece.y : 1;
+    sendWs({
+      type: "move_piece",
+      pieceId: selectedPieceId,
+      x: baseX + dx,
+      y: baseY + dy,
+    });
+    return;
+  }
+
+  // Rotate: W/A/S/D/Q/E (without Shift)
+  if (e.shiftKey) return;
+  const rotMap = {
+    w: "pitch_up",
+    s: "pitch_down",
+    a: "yaw_left",
+    d: "yaw_right",
+    q: "roll_ccw",
+    e: "roll_cw",
+  };
+  const action = rotMap[key];
+  if (action) {
+    e.preventDefault();
+    sendWs({ type: "rotate_piece", pieceId: selectedPieceId, action });
+  }
+});
+
 nicknameSaveBtn.addEventListener("click", saveNickname);
 nicknameInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") saveNickname();
