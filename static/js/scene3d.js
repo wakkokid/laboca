@@ -266,13 +266,13 @@ export class LaBocaScene3D {
       color: baseColor,
       roughness: 0.45,
       metalness: 0.08,
-      emissive: isMine ? new THREE.Color(0x38bdf8) : isPartner ? new THREE.Color(0xf59e0b) : new THREE.Color(0x000000),
-      emissiveIntensity: isMine ? 0.35 : isPartner ? 0.25 : 0,
+      emissive: isMine ? new THREE.Color(0x38bdf8) : new THREE.Color(0x000000),
+      emissiveIntensity: isMine ? 0.35 : 0,
     });
 
     const isDarkPiece = piece.colorName === "black";
     const edgeMat = new THREE.LineBasicMaterial({
-      color: isMine ? 0xffffff : isPartner ? 0xfbbf24 : isDarkPiece ? 0x94a3b8 : 0x0f172a,
+      color: isMine || isPartner ? 0xffffff : isDarkPiece ? 0x94a3b8 : 0x0f172a,
       transparent: true,
       opacity: isMine || isPartner ? 0.95 : isDarkPiece ? 0.75 : 0.45,
     });
@@ -282,9 +282,9 @@ export class LaBocaScene3D {
     const auraGeo = isPartner ? new THREE.BoxGeometry(1.12, 1.12, 1.12) : null;
     const auraMat = isPartner
       ? new THREE.MeshBasicMaterial({
-          color: 0xf59e0b,
+          color: 0xffffff,
           transparent: true,
-          opacity: 0.28,
+          opacity: 0.12,
           depthWrite: false,
         })
       : null;
@@ -506,7 +506,7 @@ export class LaBocaScene3D {
           child.position.y = child.userData.baseY + Math.sin(t) * 0.11;
         } else if (child.userData.isPartnerAura) {
           const pulse = 0.5 + 0.5 * Math.sin(t * 1.4);
-          child.material.opacity = 0.18 + 0.16 * pulse;
+          child.material.opacity = 0.08 + 0.09 * pulse;
           child.scale.setScalar(1.0 + 0.045 * pulse);
         }
       }
