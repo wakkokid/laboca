@@ -29,47 +29,46 @@ export class SphereControls {
         <!-- Latitude & Longitude guides -->
         <ellipse cx="100" cy="100" rx="64" ry="20" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3 3" opacity="0.55" />
         <ellipse cx="100" cy="100" rx="20" ry="64" fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3 3" opacity="0.55" />
-        <circle cx="100" cy="100" r="3.5" fill="#94a3b8" opacity="0.6" />
 
-        <!-- PITCH UP (Hugging upper meridian) -->
+        <!-- PITCH UP (Wraps over top pole along meridian ellipse rx=20 ry=64) -->
         <g class="sphere-btn sphere-pitch-yaw" data-action="pitch_up">
-          <path d="M97 88 Q87 64 100 41" fill="none" stroke="transparent" stroke-width="26" stroke-linecap="round" />
-          <path class="arc-backing" d="M97 88 Q87 64 100 41" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
-          <path class="arc-shaft" d="M97 88 Q87 64 100 43" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
-          <path class="arc-head" d="M100 32 L108 46 L93 45 Z" fill="#38bdf8" />
+          <circle cx="100" cy="44" r="26" fill="transparent" pointer-events="all" />
+          <path class="arc-backing" d="M83.6 63.3 A 20 64 0 0 1 112.5 52.0" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
+          <path class="arc-shaft" d="M83.6 63.3 A 20 64 0 0 1 111.0 50.0" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
+          <path class="arc-head" d="M117 58 L103 55 L114 43 Z" fill="#38bdf8" />
           <title>Pitch Su (inclina indietro)</title>
         </g>
 
-        <!-- PITCH DOWN (Hugging lower meridian) -->
+        <!-- PITCH DOWN (Wraps under bottom pole along meridian ellipse rx=20 ry=64) -->
         <g class="sphere-btn sphere-pitch-yaw" data-action="pitch_down">
-          <path d="M97 112 Q87 136 100 159" fill="none" stroke="transparent" stroke-width="26" stroke-linecap="round" />
-          <path class="arc-backing" d="M97 112 Q87 136 100 159" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
-          <path class="arc-shaft" d="M97 112 Q87 136 100 157" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
-          <path class="arc-head" d="M100 168 L93 155 L108 154 Z" fill="#38bdf8" />
+          <circle cx="100" cy="156" r="26" fill="transparent" pointer-events="all" />
+          <path class="arc-backing" d="M83.6 136.7 A 20 64 0 0 0 112.5 148.0" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
+          <path class="arc-shaft" d="M83.6 136.7 A 20 64 0 0 0 111.0 150.0" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
+          <path class="arc-head" d="M117 142 L114 157 L103 145 Z" fill="#38bdf8" />
           <title>Pitch Giù (inclina avanti)</title>
         </g>
 
-        <!-- YAW LEFT (Hugging left equator) -->
+        <!-- YAW LEFT (Wraps around left rim along equator ellipse rx=64 ry=20) -->
         <g class="sphere-btn sphere-pitch-yaw" data-action="yaw_left">
-          <path d="M88 103 Q64 113 41 100" fill="none" stroke="transparent" stroke-width="26" stroke-linecap="round" />
-          <path class="arc-backing" d="M88 103 Q64 113 41 100" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
-          <path class="arc-shaft" d="M88 103 Q64 113 43 100" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
-          <path class="arc-head" d="M32 100 L45 92 L46 107 Z" fill="#38bdf8" />
+          <circle cx="44" cy="100" r="26" fill="transparent" pointer-events="all" />
+          <path class="arc-backing" d="M63.3 116.4 A 64 20 0 0 1 52.0 87.5" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
+          <path class="arc-shaft" d="M63.3 116.4 A 64 20 0 0 1 50.0 89.0" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
+          <path class="arc-head" d="M58 83 L55 97 L43 86 Z" fill="#38bdf8" />
           <title>Yaw Sinistra (ruota a sinistra)</title>
         </g>
 
-        <!-- YAW RIGHT (Hugging right equator) -->
+        <!-- YAW RIGHT (Wraps around right rim along equator ellipse rx=64 ry=20) -->
         <g class="sphere-btn sphere-pitch-yaw" data-action="yaw_right">
-          <path d="M112 103 Q136 113 159 100" fill="none" stroke="transparent" stroke-width="26" stroke-linecap="round" />
-          <path class="arc-backing" d="M112 103 Q136 113 159 100" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
-          <path class="arc-shaft" d="M112 103 Q136 113 157 100" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
-          <path class="arc-head" d="M168 100 L154 107 L155 92 Z" fill="#38bdf8" />
+          <circle cx="156" cy="100" r="26" fill="transparent" pointer-events="all" />
+          <path class="arc-backing" d="M136.7 116.4 A 64 20 0 0 0 148.0 87.5" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
+          <path class="arc-shaft" d="M136.7 116.4 A 64 20 0 0 0 150.0 89.0" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" />
+          <path class="arc-head" d="M142 83 L157 86 L145 97 Z" fill="#38bdf8" />
           <title>Yaw Destra (ruota a destra)</title>
         </g>
 
         <!-- ROLL CCW (Hugging top-left rim) -->
         <g class="sphere-btn sphere-roll" data-action="roll_ccw">
-          <path d="M58 34 A 78 78 0 0 0 30 66" fill="none" stroke="transparent" stroke-width="24" stroke-linecap="round" />
+          <circle cx="40" cy="48" r="24" fill="transparent" pointer-events="all" />
           <path class="arc-backing" d="M58 34 A 78 78 0 0 0 30 66" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
           <path class="arc-shaft" d="M58 34 A 78 78 0 0 0 32 64" fill="none" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round" />
           <path class="arc-head" d="M25 74 L27 58 L39 66 Z" fill="#f59e0b" />
@@ -78,7 +77,7 @@ export class SphereControls {
 
         <!-- ROLL CW (Hugging top-right rim) -->
         <g class="sphere-btn sphere-roll" data-action="roll_cw">
-          <path d="M142 34 A 78 78 0 0 1 170 66" fill="none" stroke="transparent" stroke-width="24" stroke-linecap="round" />
+          <circle cx="160" cy="48" r="24" fill="transparent" pointer-events="all" />
           <path class="arc-backing" d="M142 34 A 78 78 0 0 1 170 66" fill="none" stroke="#0f172a" stroke-width="9" stroke-linecap="round" opacity="0.75" />
           <path class="arc-shaft" d="M142 34 A 78 78 0 0 1 168 64" fill="none" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round" />
           <path class="arc-head" d="M175 74 L161 66 L173 58 Z" fill="#f59e0b" />
