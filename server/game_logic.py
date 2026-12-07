@@ -32,17 +32,17 @@ class PieceDef:
 
 
 PIECE_DEFS: tuple[PieceDef, ...] = (
-    PieceDef("yellow_3", "Barra Gialla 3", "yellow", "#facc15", ((0, 0, 0), (1, 0, 0), (2, 0, 0))),
-    PieceDef("yellow_L3", "L Gialla 3", "yellow", "#eab308", ((0, 0, 0), (1, 0, 0), (0, 1, 0))),
-    PieceDef("red_2", "Barra Rossa 2", "red", "#ef4444", ((0, 0, 0), (1, 0, 0))),
-    PieceDef("red_L3", "L Rossa 3", "red", "#dc2626", ((0, 0, 0), (1, 0, 0), (0, 1, 0))),
-    PieceDef("blue_2", "Barra Blu 2", "blue", "#3b82f6", ((0, 0, 0), (1, 0, 0))),
-    PieceDef("blue_L4", "L Blu 4", "blue", "#2563eb", ((0, 0, 0), (1, 0, 0), (2, 0, 0), (0, 1, 0))),
+    PieceDef("brown_1", "Cubo Marrone 1", "brown", "#8b5a2b", ((0, 0, 0),)),
+    PieceDef("white_1", "Cubo Bianco 1", "white", "#f8fafc", ((0, 0, 0),)),
+    PieceDef("gray_1", "Cubo Grigio 1", "gray", "#94a3b8", ((0, 0, 0),)),
+    PieceDef("black_1", "Cubo Nero 1", "black", "#111827", ((0, 0, 0),)),
     PieceDef("green_2", "Barra Verde 2", "green", "#22c55e", ((0, 0, 0), (1, 0, 0))),
-    PieceDef("green_T4", "T Verde 4", "green", "#16a34a", ((0, 0, 0), (1, 0, 0), (2, 0, 0), (1, 1, 0))),
-    PieceDef("orange_1", "Cubo Arancione 1", "orange", "#f97316", ((0, 0, 0),)),
-    PieceDef("orange_L3", "L Arancione 3", "orange", "#ea580c", ((0, 0, 0), (1, 0, 0), (0, 1, 0))),
-    PieceDef("purple_Z4", "Z Viola 4", "purple", "#a855f7", ((0, 0, 0), (1, 0, 0), (1, 1, 0), (2, 1, 0))),
+    PieceDef("pink_2", "Barra Rosa 2", "pink", "#f472b6", ((0, 0, 0), (1, 0, 0))),
+    PieceDef("purple_2", "Barra Viola 2", "purple", "#a855f7", ((0, 0, 0), (1, 0, 0))),
+    PieceDef("orange_2", "Barra Arancio 2", "orange", "#f97316", ((0, 0, 0), (1, 0, 0))),
+    PieceDef("yellow_3", "Barra Gialla 3", "yellow", "#facc15", ((0, 0, 0), (1, 0, 0), (2, 0, 0))),
+    PieceDef("red_L4", "L Rossa 4", "red", "#ef4444", ((0, 0, 0), (1, 0, 0), (2, 0, 0), (0, 1, 0))),
+    PieceDef("blue_L3", "Angolo Blu 3", "blue", "#3b82f6", ((0, 0, 0), (1, 0, 0), (0, 1, 0))),
 )
 
 PIECE_DEF_BY_ID: dict[str, PieceDef] = {p.id: p for p in PIECE_DEFS}
@@ -281,6 +281,8 @@ class Card:
     height: int
     side_a: list[list[str | None]]
     side_b: list[list[str | None]]
+    difficulty: str = "medium"
+    difficulty_score: float = 0.0
 
     def to_dict_for_side(self, side: Side) -> dict:
         grid = self.side_a if side == "A" else self.side_b
@@ -288,57 +290,54 @@ class Card:
             "id": self.id,
             "title": self.title,
             "height": self.height,
+            "difficulty": self.difficulty,
+            "difficultyScore": self.difficulty_score,
             "side": side,
             "grid": grid,
         }
 
 
 def _build_card_1_solution() -> dict[str, PieceState]:
-    """Construct a verified, overhang-free 3D solution using all 11 pieces."""
+    """Construct a verified, overhang-free 3D solution using all 11 real pieces."""
     pieces = create_initial_pieces()
 
-    # Layer z = 0
+    # Layer z = 0 (12 voxels across y=0..2)
     pieces["yellow_3"].on_base = True
     pieces["yellow_3"].x, pieces["yellow_3"].y, pieces["yellow_3"].z = 0, 0, 0
 
-    pieces["orange_1"].on_base = True
-    pieces["orange_1"].x, pieces["orange_1"].y, pieces["orange_1"].z = 3, 0, 0
+    pieces["brown_1"].on_base = True
+    pieces["brown_1"].x, pieces["brown_1"].y, pieces["brown_1"].z = 3, 0, 0
 
-    pieces["blue_L4"].on_base = True
-    pieces["blue_L4"].x, pieces["blue_L4"].y, pieces["blue_L4"].z = 0, 1, 0
-
-    pieces["red_2"].voxels = normalize_voxels([(0, 0, 0), (0, 1, 0)])
-    pieces["red_2"].on_base = True
-    pieces["red_2"].x, pieces["red_2"].y, pieces["red_2"].z = 3, 1, 0
-
-    pieces["green_T4"].voxels = normalize_voxels([(1, 0, 0), (0, 1, 0), (1, 1, 0), (2, 1, 0)])
-    pieces["green_T4"].on_base = True
-    pieces["green_T4"].x, pieces["green_T4"].y, pieces["green_T4"].z = 0, 2, 0
-
-    # Layer z = 1
-    pieces["red_L3"].on_base = True
-    pieces["red_L3"].x, pieces["red_L3"].y, pieces["red_L3"].z = 0, 0, 1
+    pieces["red_L4"].on_base = True
+    pieces["red_L4"].x, pieces["red_L4"].y, pieces["red_L4"].z = 0, 1, 0
 
     pieces["green_2"].voxels = normalize_voxels([(0, 0, 0), (0, 1, 0)])
     pieces["green_2"].on_base = True
-    pieces["green_2"].x, pieces["green_2"].y, pieces["green_2"].z = 2, 0, 1
+    pieces["green_2"].x, pieces["green_2"].y, pieces["green_2"].z = 3, 1, 0
 
-    pieces["blue_2"].voxels = normalize_voxels([(0, 0, 0), (0, 1, 0)])
-    pieces["blue_2"].on_base = True
-    pieces["blue_2"].x, pieces["blue_2"].y, pieces["blue_2"].z = 3, 0, 1
+    pieces["white_1"].on_base = True
+    pieces["white_1"].x, pieces["white_1"].y, pieces["white_1"].z = 1, 2, 0
 
-    pieces["yellow_L3"].voxels = normalize_voxels([(1, 0, 0), (0, 1, 0), (1, 1, 0)])
-    pieces["yellow_L3"].on_base = True
-    pieces["yellow_L3"].x, pieces["yellow_L3"].y, pieces["yellow_L3"].z = 0, 2, 1
+    pieces["gray_1"].on_base = True
+    pieces["gray_1"].x, pieces["gray_1"].y, pieces["gray_1"].z = 2, 2, 0
 
-    pieces["orange_L3"].voxels = normalize_voxels([(1, 0, 0), (1, 0, 1), (0, 0, 1)])
-    pieces["orange_L3"].on_base = True
-    pieces["orange_L3"].x, pieces["orange_L3"].y, pieces["orange_L3"].z = 0, 1, 1
+    # Layer z = 1 (8 voxels across y=0..1)
+    pieces["blue_L3"].on_base = True
+    pieces["blue_L3"].x, pieces["blue_L3"].y, pieces["blue_L3"].z = 0, 0, 1
 
-    # Layer z = 2..3
-    pieces["purple_Z4"].voxels = normalize_voxels([(0, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1)])
-    pieces["purple_Z4"].on_base = True
-    pieces["purple_Z4"].x, pieces["purple_Z4"].y, pieces["purple_Z4"].z = 2, 0, 2
+    pieces["pink_2"].on_base = True
+    pieces["pink_2"].x, pieces["pink_2"].y, pieces["pink_2"].z = 2, 0, 1
+
+    pieces["purple_2"].on_base = True
+    pieces["purple_2"].x, pieces["purple_2"].y, pieces["purple_2"].z = 1, 1, 1
+
+    pieces["black_1"].on_base = True
+    pieces["black_1"].x, pieces["black_1"].y, pieces["black_1"].z = 3, 1, 1
+
+    # Layer z = 2..3 (2 voxels vertical spire)
+    pieces["orange_2"].voxels = normalize_voxels([(0, 0, 0), (0, 0, 1)])
+    pieces["orange_2"].on_base = True
+    pieces["orange_2"].x, pieces["orange_2"].y, pieces["orange_2"].z = 1, 0, 2
 
     return pieces
 

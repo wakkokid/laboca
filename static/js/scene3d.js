@@ -197,10 +197,11 @@ export class LaBocaScene3D {
       emissiveIntensity: isMine ? 0.35 : isPartner ? 0.25 : 0,
     });
 
+    const isDarkPiece = piece.colorName === "black";
     const edgeMat = new THREE.LineBasicMaterial({
-      color: isMine ? 0xffffff : 0x0f172a,
+      color: isMine ? 0xffffff : isDarkPiece ? 0x94a3b8 : 0x0f172a,
       transparent: true,
-      opacity: isMine ? 0.95 : 0.45,
+      opacity: isMine ? 0.95 : isDarkPiece ? 0.75 : 0.45,
     });
 
     const boxGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);

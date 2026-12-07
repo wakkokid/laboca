@@ -41,16 +41,16 @@ def test_gravity_and_no_interpenetration():
     place_or_move_piece(pieces, "yellow_3", 0, 0)
     assert pieces["yellow_3"].z == 0
 
-    # Place red_2 on top of yellow_3 at (0, 0) -> must stack at z = 1
-    place_or_move_piece(pieces, "red_2", 0, 0)
-    assert pieces["red_2"].z == 1
+    # Place green_2 on top of yellow_3 at (0, 0) -> must stack at z = 1
+    place_or_move_piece(pieces, "green_2", 0, 0)
+    assert pieces["green_2"].z == 1
 
-    # Move yellow_3 away -> red_2 stays at z = 1 until apply_gravity() is called
+    # Move yellow_3 away -> green_2 stays at z = 1 until apply_gravity() is called
     place_or_move_piece(pieces, "yellow_3", 0, 2)
-    assert pieces["red_2"].z == 1
+    assert pieces["green_2"].z == 1
 
     apply_gravity(pieces)
-    assert pieces["red_2"].z == 0
+    assert pieces["green_2"].z == 0
 
 
 def test_overhang_allowed_temporarily_but_blocks_victory():
@@ -58,9 +58,9 @@ def test_overhang_allowed_temporarily_but_blocks_victory():
     assert not has_overhang(sol)
     assert check_victory(sol, CARD_1)
 
-    # Create an overhang: yellow_3 resting only on orange_1 at (3, 0, 0) -> z=1, overhanging x=1,2
+    # Create an overhang: yellow_3 resting only on brown_1 at (0, 0, 0) -> z=1, overhanging x=1,2
     pieces = create_initial_pieces()
-    place_or_move_piece(pieces, "orange_1", 0, 0)
+    place_or_move_piece(pieces, "brown_1", 0, 0)
     place_or_move_piece(pieces, "yellow_3", 0, 0)
     apply_gravity(pieces)
     assert pieces["yellow_3"].z == 1

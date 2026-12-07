@@ -56,6 +56,7 @@ const waitSlotA = document.getElementById("wait-slot-A");
 const waitSlotB = document.getElementById("wait-slot-B");
 const readyCheckbox = document.getElementById("room-ready-checkbox");
 const cardTitleEl = document.getElementById("card-title");
+const cardDifficultyBadgeEl = document.getElementById("card-difficulty-badge");
 const cardSideLabelEl = document.getElementById("card-side-label");
 const cardGridEl = document.getElementById("card-grid");
 const chatMessagesEl = document.getElementById("chat-messages");
@@ -357,8 +358,17 @@ function renderWaitSlot(el, side, slot) {
   }
 }
 
+const DIFFICULTY_LABELS = {
+  easy: "Facile",
+  medium: "Media",
+  hard: "Difficile",
+};
+
 function renderCard(card) {
   cardTitleEl.textContent = card.title;
+  const diff = card.difficulty || "medium";
+  cardDifficultyBadgeEl.textContent = DIFFICULTY_LABELS[diff] || diff;
+  cardDifficultyBadgeEl.className = `diff-badge diff-${diff}`;
   cardSideLabelEl.textContent = `Vista Lato ${card.side}`;
   cardGridEl.innerHTML = "";
 

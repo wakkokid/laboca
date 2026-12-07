@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from server.card_store import CardStore, load_card_store
 from server.game_logic import (
     CARD_1,
     Card,
@@ -57,6 +58,7 @@ class Room:
     started_at: float | None = None
     elapsed_seconds: float | None = None
     chat: list[dict[str, Any]] = field(default_factory=list)
+    recent_card_ids: list[str] = field(default_factory=list)
 
     def get_player_side(self, player_id: str) -> Side | None:
         for side, slot in self.slots.items():
@@ -86,7 +88,9 @@ class Room:
             "chat": self.chat[-100:],
         }
 
-    def start_game(self) -> None:
+    def start_game(self, card: Card | None = None) -> None:
+        if card is not None:
+            self.card = card
         self.status = "playing"
         self.pieces = create_initial_pieces()
         self.started_at = time.time()
@@ -104,7 +108,8 @@ class Room:
 class RoomManager:
     """Manages all configurable rooms and player sessions."""
 
-    def __init__(self, num_rooms: int = 4) -> None:
+    def __init__(self, num_rooms: int = 4, card_store: CardStore | None = None) -> None:
+        self.card_store = card_store or load_card_store()
         self.rooms: dict[str, Room] = {
             f"room-{i}": Room(id=f"room-{i}", name=f"Stanza {i}")
             for i in range(1, num_rooms + 1)
@@ -174,7 +179,8 @@ class RoomManager:
             and room.slots["A"].ready
             and room.slots["B"].ready
         ):
-            room.start_game()
+            next_card = self.card_store.draw_card(recent_ids=room.recent_card_ids)
+            room.start_game(next_card)
         return room
 
     def leave_room(self, player_id: str) -> Room | None:
@@ -328,7 +334,8 @@ class RoomManager:
             return None
         room, _ = found
         if room.slots["A"].player_id and room.slots["B"].player_id:
-            room.start_game()
+            next_card = self.card_store.draw_card(recent_ids=room.recent_card_ids)
+            room.start_game(next_card)
         return room
 
     def add_chat_message(self, player_id: str, text: str) -> tuple[Room | None, dict[str, Any] | None]:
