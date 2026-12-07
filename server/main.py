@@ -348,6 +348,12 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                     if room is not None:
                         await hub.broadcast_room(room)
 
+                elif msg_type == "finish_game":
+                    room = manager.finish_game(player_id)
+                    if room is not None:
+                        await hub.broadcast_room(room)
+                        await hub.broadcast_lobby(manager)
+
                 elif msg_type == "play_again":
                     room = manager.play_again(player_id)
                     if room is not None:

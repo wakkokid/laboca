@@ -831,3 +831,12 @@ input[type="password"]:focus {
   color: #f87171;
   border: 1px solid rgba(239, 68, 68, 0.4);
 }
+
+.btn-success {
+  background: var(--success);
+  color: #0f172a;
+}
+
+.btn-success:hover {
+  background: #16a34a;
+}

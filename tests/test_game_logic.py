@@ -128,3 +128,28 @@ def test_websocket_end_to_end():
                 found_chat = True
                 break
         assert found_chat
+
+
+def test_finish_game_won_and_lost():
+    from server.card_store import CardStore
+    from server.game_logic import CARD_1
+
+    mgr = RoomManager(num_rooms=1, card_store=CardStore([CARD_1]))
+    mgr.claim_slot("p1", "room-1", "A")
+    mgr.claim_slot("p2", "room-1", "B")
+    mgr.toggle_ready("p1", True)
+    room = mgr.toggle_ready("p2", True)
+    assert room is not None and room.status == "playing"
+
+    # Forcing finish with empty base -> lost
+    room_lost = mgr.finish_game("p1")
+    assert room_lost is not None
+    assert room_lost.status == "lost"
+
+    # Play again with exact CARD_1 solution -> won
+    room2 = mgr.play_again("p1")
+    assert room2 is not None and room2.status == "playing"
+    room2.pieces = _build_card_1_solution()
+    room_won = mgr.finish_game("p2")
+    assert room_won is not None
+    assert room_won.status == "won"

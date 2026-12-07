@@ -63,6 +63,9 @@ const chatMessagesEl = document.getElementById("chat-messages");
 const chatForm = document.getElementById("chat-form");
 const chatInput = document.getElementById("chat-input");
 const victoryModal = document.getElementById("victory-modal");
+const victoryIconEl = document.getElementById("victory-icon");
+const victoryTitleEl = document.getElementById("victory-title");
+const victorySubtitleEl = document.getElementById("victory-subtitle");
 const winCardTitle = document.getElementById("win-card-title");
 const winElapsed = document.getElementById("win-elapsed");
 const toastEl = document.getElementById("toast");
@@ -130,6 +133,9 @@ document.getElementById("cam-up-60").addEventListener("click", () => scene3d.set
 // Room Actions
 document.getElementById("btn-leave-room").addEventListener("click", () => {
   sendWs({ type: "leave_room" });
+});
+document.getElementById("btn-finish").addEventListener("click", () => {
+  sendWs({ type: "finish_game" });
 });
 document.getElementById("btn-clear-base").addEventListener("click", () => {
   sendWs({ type: "clear_base" });
@@ -252,7 +258,13 @@ function renderLobby(rooms) {
     card.className = "room-card";
 
     const statusLabel =
-      room.status === "playing" ? "In gioco" : room.status === "won" ? "Completata" : "In attesa";
+      room.status === "playing"
+        ? "In gioco"
+        : room.status === "won"
+        ? "Vinta"
+        : room.status === "lost"
+        ? "Persa"
+        : "In attesa";
     const statusClass = room.status === "playing" ? "playing" : "";
 
     card.innerHTML = `
@@ -327,7 +339,15 @@ function renderRoom(room) {
   }
 
   if (room.status === "won") {
-    winCardTitle.textContent = room.card.title;
+    victoryIconEl.textContent = "🏆";
+    victoryTitleEl.textContent = "Vittoria!";
+    victorySubtitleEl.innerHTML = `Avete completato la <strong>${escapeHtml(room.card.title)}</strong> senza sbalzi!`;
+    winElapsed.textContent = `${room.elapsedSeconds ?? 0}s`;
+    victoryModal.classList.remove("hidden");
+  } else if (room.status === "lost") {
+    victoryIconEl.textContent = "❌";
+    victoryTitleEl.textContent = "Partita Persa!";
+    victorySubtitleEl.innerHTML = `La costruzione non corrisponde alla <strong>${escapeHtml(room.card.title)}</strong> (o ci sono sbalzi / pezzi mancanti).`;
     winElapsed.textContent = `${room.elapsedSeconds ?? 0}s`;
     victoryModal.classList.remove("hidden");
   } else {
@@ -409,7 +429,11 @@ function appendChatMessage(m) {
 
 function updateTimer() {
   if (!currentRoom || currentRoom.status !== "playing" || !currentRoom.startedAt) {
-    if (currentRoom && currentRoom.status === "won" && currentRoom.elapsedSeconds != null) {
+    if (
+      currentRoom &&
+      (currentRoom.status === "won" || currentRoom.status === "lost") &&
+      currentRoom.elapsedSeconds != null
+    ) {
       timerBadgeEl.textContent = formatSeconds(currentRoom.elapsedSeconds);
     } else {
       timerBadgeEl.textContent = "00:00";

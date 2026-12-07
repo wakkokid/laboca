@@ -200,7 +200,7 @@ class RoomManager:
             if piece.locked_by == side:
                 piece.locked_by = None
 
-        if room.status in ("playing", "won"):
+        if room.status in ("playing", "won", "lost"):
             room.reset_to_waiting()
         return room
 
@@ -326,6 +326,28 @@ class RoomManager:
         if room.status != "playing":
             return room
         room.pieces = create_initial_pieces()
+        return room
+
+    def finish_game(self, player_id: str) -> Room | None:
+        """Force victory verification; if the board does not match the card, the game is lost."""
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None
+        room, _ = found
+        if room.status != "playing":
+            return room
+
+        for piece in room.pieces.values():
+            piece.locked_by = None
+        apply_gravity(room.pieces)
+
+        if room.started_at is not None:
+            room.elapsed_seconds = round(time.time() - room.started_at, 1)
+
+        if check_victory(room.pieces, room.card):
+            room.status = "won"
+        else:
+            room.status = "lost"
         return room
 
     def play_again(self, player_id: str) -> Room | None:

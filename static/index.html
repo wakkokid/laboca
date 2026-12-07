@@ -64,6 +64,7 @@
           <span id="timer-badge" class="timer-badge">00:00</span>
         </div>
         <div class="stage-actions">
+          <button id="btn-finish" class="btn btn-success btn-sm" title="Forza il controllo della vittoria">Finito!</button>
           <button id="btn-clear-base" class="btn btn-secondary btn-sm" title="Riporta tutti i pezzi in Riserva">Svuota Base</button>
           <button id="btn-leave-room" class="btn btn-danger btn-sm">Esci dalla Stanza</button>
         </div>
@@ -130,12 +131,12 @@
     </aside>
   </main>
 
-  <!-- Victory Modal -->
+  <!-- Victory / Defeat Modal -->
   <div id="victory-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div class="victory-icon">🏆</div>
-      <h2>Vittoria!</h2>
-      <p>Avete completato la <strong id="win-card-title">Carta #1</strong> senza sbalzi!</p>
+      <div id="victory-icon" class="victory-icon">🏆</div>
+      <h2 id="victory-title">Vittoria!</h2>
+      <p id="victory-subtitle">Avete completato la <strong id="win-card-title">Carta #1</strong> senza sbalzi!</p>
       <p class="win-time">Tempo impiegato: <strong id="win-elapsed">0.0s</strong></p>
       <div class="modal-actions">
         <button id="btn-play-again" class="btn btn-primary">Nuova Partita</button>
