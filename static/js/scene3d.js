@@ -141,7 +141,11 @@ export class LaBocaScene3D {
     ctx.strokeStyle = "#0f172a";
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(54, 16, 52, 22, 8);
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(54, 16, 52, 22, 8);
+    } else {
+      ctx.rect(54, 16, 52, 22);
+    }
     ctx.fill();
     ctx.stroke();
 
