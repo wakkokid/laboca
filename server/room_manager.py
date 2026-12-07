@@ -13,9 +13,11 @@ from server.game_logic import (
     PieceState,
     RotationAction,
     Side,
+    _build_card_1_solution,
     apply_gravity,
     check_victory,
     create_initial_pieces,
+    normalize_voxels,
     place_or_move_piece,
     rotate_voxels,
 )
@@ -60,6 +62,7 @@ class Room:
     chat: list[dict[str, Any]] = field(default_factory=list)
     recent_card_ids: list[str] = field(default_factory=list)
     next_difficulty: str | None = None
+    showing_solution: bool = False
 
     def get_player_side(self, player_id: str) -> Side | None:
         for side, slot in self.slots.items():
@@ -85,6 +88,7 @@ class Room:
             "pieces": [p.to_dict() for p in self.pieces.values()],
             "card": self.card.to_dict_for_side(side),
             "nextDifficulty": self.next_difficulty or "random",
+            "showingSolution": self.showing_solution,
             "startedAt": self.started_at,
             "elapsedSeconds": self.elapsed_seconds,
             "chat": self.chat[-100:],
@@ -94,12 +98,14 @@ class Room:
         if card is not None:
             self.card = card
         self.status = "playing"
+        self.showing_solution = False
         self.pieces = create_initial_pieces()
         self.started_at = time.time()
         self.elapsed_seconds = None
 
     def reset_to_waiting(self) -> None:
         self.status = "waiting"
+        self.showing_solution = False
         self.pieces = create_initial_pieces()
         self.started_at = None
         self.elapsed_seconds = None
@@ -350,6 +356,40 @@ class RoomManager:
         else:
             room.status = "lost"
         return room
+
+    def show_solution(self, player_id: str) -> tuple[Room | None, str | None]:
+        """Place the card's reference solution onto the board after a lost game."""
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, _ = found
+        if room.status != "lost":
+            return room, "La soluzione è disponibile solo a partita persa."
+
+        ref = room.card.reference_solution
+        if ref:
+            pieces = create_initial_pieces()
+            for entry in ref:
+                pid = str(entry["piece_id"])
+                if pid not in pieces:
+                    continue
+                vox = [tuple(int(c) for c in v) for v in entry["voxels"]]
+                min_x = min(v[0] for v in vox)
+                min_y = min(v[1] for v in vox)
+                min_z = min(v[2] for v in vox)
+                st = pieces[pid]
+                st.voxels = normalize_voxels(vox)  # type: ignore[arg-type]
+                st.on_base = True
+                st.x, st.y, st.z = min_x, min_y, min_z
+                st.locked_by = None
+            room.pieces = pieces
+        elif room.card.id == "card-1":
+            room.pieces = _build_card_1_solution()
+        else:
+            return room, "Soluzione non disponibile per questa carta."
+
+        room.showing_solution = True
+        return room, None
 
     def set_next_difficulty(self, player_id: str, difficulty: str | None) -> tuple[Room | None, str | None]:
         found = self.find_player_room(player_id)

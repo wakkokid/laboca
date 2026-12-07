@@ -283,6 +283,7 @@ class Card:
     side_b: list[list[str | None]]
     difficulty: str = "medium"
     difficulty_score: float = 0.0
+    reference_solution: list[dict] | None = None
 
     def to_dict_for_side(self, side: Side) -> dict:
         grid = self.side_a if side == "A" else self.side_b

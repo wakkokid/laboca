@@ -75,6 +75,7 @@ def load_card_store(
                 side_b=item["side_b"],
                 difficulty=str(item.get("difficulty", "medium")),
                 difficulty_score=float(item.get("difficulty_score", 0.0)),
+                reference_solution=item.get("reference_solution"),
             )
         )
     return CardStore(cards or [CARD_1], seed=seed)

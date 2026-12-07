@@ -186,3 +186,30 @@ def test_no_auto_win_on_release_and_next_difficulty():
     assert room_hard is not None
     assert room_hard.card.difficulty == "hard"
     assert room_hard.to_room_dict_for_side("A")["nextDifficulty"] == "hard"
+
+
+def test_show_solution_only_when_lost_and_valid():
+    from server.card_store import load_card_store
+
+    store = load_card_store()
+    mgr = RoomManager(num_rooms=1, card_store=store)
+    mgr.claim_slot("p1", "room-1", "A")
+    mgr.claim_slot("p2", "room-1", "B")
+    mgr.toggle_ready("p1", True)
+    room = mgr.toggle_ready("p2", True)
+    assert room is not None and room.status == "playing"
+
+    # Cannot show solution while playing
+    _, err_play = mgr.show_solution("p1")
+    assert err_play is not None
+    assert "reference_solution" not in room.to_room_dict_for_side("A")["card"]
+
+    # Lose the game by forcing finish on empty base
+    room_lost = mgr.finish_game("p1")
+    assert room_lost is not None and room_lost.status == "lost"
+
+    # Now show_solution succeeds and places a valid winning structure on the board
+    room_sol, err_sol = mgr.show_solution("p1")
+    assert err_sol is None and room_sol is not None
+    assert room_sol.showing_solution is True
+    assert check_victory(room_sol.pieces, room_sol.card)

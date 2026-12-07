@@ -70,6 +70,8 @@ const victoryTitleEl = document.getElementById("victory-title");
 const victorySubtitleEl = document.getElementById("victory-subtitle");
 const winCardTitle = document.getElementById("win-card-title");
 const winElapsed = document.getElementById("win-elapsed");
+const btnShowSolution = document.getElementById("btn-show-solution");
+const solutionBanner = document.getElementById("solution-banner");
 const confirmModal = document.getElementById("confirm-modal");
 const confirmTitleEl = document.getElementById("confirm-title");
 const confirmMessageEl = document.getElementById("confirm-message");
@@ -188,12 +190,23 @@ for (const btn of difficultyPickerEl.querySelectorAll(".diff-option")) {
     showToast(`Prossime partite impostate su: ${label}`);
   });
 }
+btnShowSolution.addEventListener("click", () => {
+  sendWs({ type: "show_solution" });
+});
 document.getElementById("btn-play-again").addEventListener("click", () => {
   victoryModal.classList.add("hidden");
   sendWs({ type: "play_again" });
 });
 document.getElementById("btn-win-lobby").addEventListener("click", () => {
   victoryModal.classList.add("hidden");
+  sendWs({ type: "leave_room" });
+});
+document.getElementById("btn-sol-play-again").addEventListener("click", () => {
+  solutionBanner.classList.add("hidden");
+  sendWs({ type: "play_again" });
+});
+document.getElementById("btn-sol-lobby").addEventListener("click", () => {
+  solutionBanner.classList.add("hidden");
   sendWs({ type: "leave_room" });
 });
 
@@ -454,18 +467,30 @@ function renderRoom(room) {
   }
 
   if (room.status === "won") {
+    btnShowSolution.classList.add("hidden");
+    solutionBanner.classList.add("hidden");
     victoryIconEl.textContent = "🏆";
     victoryTitleEl.textContent = "Vittoria!";
     victorySubtitleEl.innerHTML = `Avete completato la <strong>${escapeHtml(room.card.title)}</strong> senza sbalzi!`;
     winElapsed.textContent = `${room.elapsedSeconds ?? 0}s`;
     victoryModal.classList.remove("hidden");
   } else if (room.status === "lost") {
-    victoryIconEl.textContent = "❌";
-    victoryTitleEl.textContent = "Partita Persa!";
-    victorySubtitleEl.innerHTML = `La costruzione non corrisponde alla <strong>${escapeHtml(room.card.title)}</strong> (o ci sono sbalzi / pezzi mancanti).`;
-    winElapsed.textContent = `${room.elapsedSeconds ?? 0}s`;
-    victoryModal.classList.remove("hidden");
+    if (room.showingSolution) {
+      victoryModal.classList.add("hidden");
+      btnShowSolution.classList.add("hidden");
+      solutionBanner.classList.remove("hidden");
+    } else {
+      solutionBanner.classList.add("hidden");
+      btnShowSolution.classList.remove("hidden");
+      victoryIconEl.textContent = "❌";
+      victoryTitleEl.textContent = "Partita Persa!";
+      victorySubtitleEl.innerHTML = `La costruzione non corrisponde alla <strong>${escapeHtml(room.card.title)}</strong> (o ci sono sbalzi / pezzi mancanti).`;
+      winElapsed.textContent = `${room.elapsedSeconds ?? 0}s`;
+      victoryModal.classList.remove("hidden");
+    }
   } else {
+    btnShowSolution.classList.add("hidden");
+    solutionBanner.classList.add("hidden");
     victoryModal.classList.add("hidden");
   }
 

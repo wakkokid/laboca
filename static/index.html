@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>La Boca Online — Cooperativo 2 Giocatori</title>
-  <link rel="stylesheet" href="/static/styles.css?v=7" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
   <script type="importmap">
     {
       "imports": {
@@ -89,6 +89,15 @@
       <!-- 3D Canvas Container -->
       <div id="canvas-container" class="canvas-container"></div>
 
+      <!-- Solution Inspection Banner (shown after clicking Mostra Soluzione) -->
+      <div id="solution-banner" class="solution-banner hidden">
+        <span>Soluzione corretta — ruota la vista per osservarla</span>
+        <div class="solution-banner-actions">
+          <button id="btn-sol-play-again" type="button" class="btn btn-primary btn-sm">Nuova Partita</button>
+          <button id="btn-sol-lobby" type="button" class="btn btn-secondary btn-sm">Torna alla Lobby</button>
+        </div>
+      </div>
+
       <!-- Camera Controls Bar -->
       <div class="camera-bar">
         <button id="cam-left-45" class="btn btn-cam">45° Sx</button>
@@ -151,6 +160,7 @@
       <p id="victory-subtitle">Avete completato la <strong id="win-card-title">Carta #1</strong> senza sbalzi!</p>
       <p class="win-time">Tempo impiegato: <strong id="win-elapsed">0.0s</strong></p>
       <div class="modal-actions">
+        <button id="btn-show-solution" class="btn btn-warn hidden">Mostra Soluzione</button>
         <button id="btn-play-again" class="btn btn-primary">Nuova Partita</button>
         <button id="btn-win-lobby" class="btn btn-secondary">Torna alla Lobby</button>
       </div>
@@ -197,6 +207,6 @@
   <!-- Toast notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/static/js/main.js?v=9"></script>
+  <script type="module" src="/static/js/main.js?v=10"></script>
 </body>
 </html>

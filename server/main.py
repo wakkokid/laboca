@@ -359,6 +359,13 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                         await hub.broadcast_room(room)
                         await hub.broadcast_lobby(manager)
 
+                elif msg_type == "show_solution":
+                    room, err = manager.show_solution(player_id)
+                    if err:
+                        await hub.send_json(player_id, {"type": "error", "message": err})
+                    if room is not None:
+                        await hub.broadcast_room(room)
+
                 elif msg_type == "play_again":
                     room = manager.play_again(player_id)
                     if room is not None:

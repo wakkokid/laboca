@@ -906,3 +906,34 @@ input[type="password"]:focus {
 .confirm-modal-card {
   width: min(360px, 92vw);
 }
+
+.btn-warn {
+  background: var(--warn);
+  color: #0f172a;
+}
+
+.btn-warn:hover {
+  background: #d97706;
+}
+
+.solution-banner {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.85rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.solution-banner-actions {
+  display: flex;
+  gap: 6px;
+}
