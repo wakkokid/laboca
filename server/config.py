@@ -4,10 +4,20 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+DEFAULT_ICE_SERVERS: list[dict[str, Any]] = [
+    {
+        "urls": [
+            "stun:stun.l.google.com:19302",
+            "stun:stun1.l.google.com:19302",
+        ]
+    }
+]
 
 
 @dataclass(frozen=True)
@@ -20,6 +30,25 @@ class ServerConfig:
     db_path: Path = BASE_DIR / "data" / "users.db"
     secret_path: Path = BASE_DIR / "data" / "auth_secret.key"
     auth_secret: str | None = None
+    ice_servers: list[dict[str, Any]] = field(
+        default_factory=lambda: [dict(entry) for entry in DEFAULT_ICE_SERVERS]
+    )
+
+
+def _parse_ice_servers(raw_value: Any) -> list[dict[str, Any]]:
+    """Parse ice_servers from config.json or LABOCA_ICE_SERVERS JSON env override."""
+    if raw_value is None:
+        return [dict(entry) for entry in DEFAULT_ICE_SERVERS]
+    parsed = raw_value
+    if isinstance(raw_value, str):
+        try:
+            parsed = json.loads(raw_value)
+        except json.JSONDecodeError:
+            return [dict(entry) for entry in DEFAULT_ICE_SERVERS]
+    if not isinstance(parsed, list):
+        return [dict(entry) for entry in DEFAULT_ICE_SERVERS]
+    cleaned = [dict(item) for item in parsed if isinstance(item, dict) and item.get("urls")]
+    return cleaned if cleaned else [dict(entry) for entry in DEFAULT_ICE_SERVERS]
 
 
 def load_config(config_path: Path | None = None) -> ServerConfig:
@@ -42,6 +71,8 @@ def load_config(config_path: Path | None = None) -> ServerConfig:
     secret_path = Path(secret_raw) if secret_raw else (BASE_DIR / "data" / "auth_secret.key")
 
     auth_secret = os.environ.get("LABOCA_AUTH_SECRET") or raw.get("auth_secret")
+    ice_raw = os.environ.get("LABOCA_ICE_SERVERS")
+    ice_servers = _parse_ice_servers(ice_raw if ice_raw is not None else raw.get("ice_servers"))
 
     return ServerConfig(
         host=host,
@@ -50,4 +81,5 @@ def load_config(config_path: Path | None = None) -> ServerConfig:
         db_path=db_path,
         secret_path=secret_path,
         auth_secret=auth_secret,
+        ice_servers=ice_servers,
     )

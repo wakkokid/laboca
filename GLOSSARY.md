@@ -36,4 +36,22 @@ _Avoid_: Selezionato, afferrato, in volo
 Condizione temporaneamente ammessa durante il gioco ma non valida per la vittoria, in cui almeno una cella di un Pezzo a quota `z > 0` ha spazio vuoto direttamente sotto di sé (`z - 1`).
 _Avoid_: Sporgenza, ponte, sospensione
 
+### Canale Vocale
+
+**Canale Vocale**:
+Il collegamento audio diretto e opzionale condiviso esclusivamente tra i due Slot occupati di una stessa Stanza, attivo su consenso di entrambi dalla fase di attesa fino all'uscita dalla Stanza.
+_Avoid_: Chiamata, stanza vocale, conferenza, audio globale
+
+**Solo Ascolto**:
+La condizione di uno Slot collegato al Canale Vocale senza microfono disponibile, che riceve la voce dell'altro Slot ma non può trasmettere.
+_Avoid_: Senza audio, muto, spettatore
+
+**Push-to-Talk**:
+La modalità di trasmissione predefinita sul Canale Vocale in cui uno Slot invia voce solo mentre il comando viene tenuto attivo, mantenendo sempre attivo l'ascolto dell'altro Slot.
+_Avoid_: Walkie-talkie, premi per parlare
+
+**Microfono Aperto**:
+La modalità di trasmissione opzionale sul Canale Vocale in cui uno Slot invia audio in modo continuo senza mantenere attivo il comando Push-to-Talk.
+_Avoid_: Open mic, vivavoce, sempre attivo
+
 

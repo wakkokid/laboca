@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from server.card_store import CardStore, load_card_store
 from server.game_logic import (
@@ -23,6 +23,10 @@ from server.game_logic import (
 )
 
 
+VoiceState = Literal["off", "listen_only", "muted", "speaking"]
+VALID_VOICE_STATES: tuple[str, ...] = ("off", "listen_only", "muted", "speaking")
+
+
 @dataclass
 class SlotState:
     """One of the two player slots (Side A or Side B) in a room."""
@@ -33,6 +37,7 @@ class SlotState:
     registered: bool = False
     ready: bool = False
     connected: bool = False
+    voice_state: VoiceState = "off"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -42,6 +47,7 @@ class SlotState:
             "registered": self.registered,
             "ready": self.ready,
             "connected": self.connected,
+            "voiceState": self.voice_state,
         }
 
 
@@ -171,6 +177,7 @@ class RoomManager:
         target_slot.registered = bool(self.registered_players.get(player_id, False))
         target_slot.ready = False
         target_slot.connected = True
+        target_slot.voice_state = "off"
         return True, None
 
     def toggle_ready(self, player_id: str, ready: bool) -> Room | None:
@@ -205,6 +212,7 @@ class RoomManager:
         slot.registered = False
         slot.ready = False
         slot.connected = False
+        slot.voice_state = "off"
 
         # Unlock any piece locked by this side
         for piece in room.pieces.values():
@@ -221,7 +229,31 @@ class RoomManager:
             return None
         room, side = found
         room.slots[side].connected = connected
+        if not connected:
+            room.slots[side].voice_state = "off"
         return room
+
+    def get_partner_player_id(self, player_id: str) -> tuple[Room, Side, str | None] | None:
+        """Return (room, caller_side, partner_player_id) for the player's current room."""
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None
+        room, side = found
+        other_side: Side = "B" if side == "A" else "A"
+        return room, side, room.slots[other_side].player_id
+
+    def set_voice_state(self, player_id: str, state: str) -> tuple[Room | None, str | None]:
+        """Update a slot's voice state after validating room occupancy and state name."""
+        found = self.find_player_room(player_id)
+        if found is None:
+            return None, "Non sei in una stanza."
+        room, side = found
+        if state not in VALID_VOICE_STATES:
+            return room, "Stato voice chat non valido."
+        if state != "off" and not (room.slots["A"].player_id and room.slots["B"].player_id):
+            return room, "Servono entrambi i giocatori nella stanza per attivare la voice chat."
+        room.slots[side].voice_state = state  # type: ignore[assignment]
+        return room, None
 
     def select_piece(self, player_id: str, piece_id: str) -> tuple[Room | None, str | None]:
         found = self.find_player_room(player_id)

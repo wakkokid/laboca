@@ -58,6 +58,17 @@ class ConnectionHub:
                     },
                 )
 
+    async def broadcast_voice_state(self, room: Room) -> None:
+        """Send lightweight voice-state snapshot to occupied slots without full room re-render."""
+        payload = {
+            "type": "voice_state_update",
+            "roomId": room.id,
+            "slots": {side: slot.voice_state for side, slot in room.slots.items()},
+        }
+        for slot in room.slots.values():
+            if slot.player_id and slot.player_id in self.connections:
+                await self.send_json(slot.player_id, payload)
+
     def online_players_snapshot(self, manager: RoomManager) -> list[dict[str, Any]]:
         players: list[dict[str, Any]] = []
         for pid in list(self.connections.keys()):
@@ -165,6 +176,7 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                 "registered": bool(manager.registered_players.get(player_id, False)),
                 "rooms": manager.lobby_snapshot(),
                 "onlinePlayers": hub.online_players_snapshot(manager),
+                "iceServers": list(cfg.ice_servers),
             },
         )
         if rejoined_room is not None:
@@ -393,6 +405,31 @@ def create_app(config: ServerConfig | None = None) -> FastAPI:
                                     slot.player_id,
                                     {"type": "chat_message", "message": chat_msg},
                                 )
+
+                elif msg_type == "voice_status":
+                    room, err = manager.set_voice_state(player_id, str(data.get("state", "")))
+                    if err:
+                        await hub.send_json(player_id, {"type": "error", "message": err})
+                    elif room is not None:
+                        await hub.broadcast_voice_state(room)
+
+                elif msg_type == "voice_signal":
+                    partner_info = manager.get_partner_player_id(player_id)
+                    signal = data.get("signal")
+                    if partner_info is None or not isinstance(signal, dict):
+                        continue
+                    if signal.get("kind") not in ("offer", "answer", "ice", "renegotiate"):
+                        continue
+                    _room, side, target_id = partner_info
+                    if target_id and target_id in hub.connections:
+                        await hub.send_json(
+                            target_id,
+                            {
+                                "type": "voice_signal",
+                                "fromSide": side,
+                                "signal": signal,
+                            },
+                        )
 
         except WebSocketDisconnect:
             hub.disconnect(player_id)

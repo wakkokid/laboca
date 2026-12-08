@@ -1,6 +1,7 @@
 import { LaBocaScene3D } from "./scene3d.js?v=11";
 import { SphereControls } from "./sphere_controls.js?v=8";
 import { PIECE_ACCESSIBILITY, getCardCellPatternDataUrl } from "./colorblind.js?v=11";
+import { VoiceChatManager, getVoiceStateMeta } from "./voice_chat.js?v=1";
 
 const STORAGE_PLAYER_ID = "laboca_player_id";
 const STORAGE_NICKNAME = "laboca_nickname";
@@ -82,6 +83,20 @@ const confirmMessageEl = document.getElementById("confirm-message");
 const btnConfirmOk = document.getElementById("btn-confirm-ok");
 const btnConfirmCancel = document.getElementById("btn-confirm-cancel");
 const toastEl = document.getElementById("toast");
+const voiceP2pBadgeEl = document.getElementById("voice-p2p-badge");
+const btnVoiceToggle = document.getElementById("btn-voice-toggle");
+const voiceSlotMeEl = document.getElementById("voice-slot-me");
+const voiceSlotPartnerEl = document.getElementById("voice-slot-partner");
+const voiceInviteBannerEl = document.getElementById("voice-invite-banner");
+const voiceWarningBannerEl = document.getElementById("voice-warning-banner");
+const voiceControlsEl = document.getElementById("voice-controls");
+const btnVoicePtt = document.getElementById("btn-voice-ptt");
+const btnVoiceRetry = document.getElementById("btn-voice-retry");
+const voiceOpenMicCheckbox = document.getElementById("voice-open-mic");
+const voiceBeepCheckbox = document.getElementById("voice-beep-toggle");
+const btnVoiceMutePartner = document.getElementById("btn-voice-mute-partner");
+const voiceVolumeSlider = document.getElementById("voice-volume-slider");
+const voiceVolumeValueEl = document.getElementById("voice-volume-value");
 
 nicknameInput.value = savedNickname;
 
@@ -97,6 +112,156 @@ function sendWs(payload) {
     ws.send(JSON.stringify(payload));
   }
 }
+
+const voiceChat = new VoiceChatManager({
+  sendSignal: (signal) => sendWs({ type: "voice_signal", signal }),
+  sendVoiceState: (state) => sendWs({ type: "voice_status", state }),
+  onToast: (msg) => showToast(msg),
+  onStateChange: (snap) => renderVoiceUI(snap),
+});
+
+const P2P_STATUS_LABELS = {
+  idle: "Spenta",
+  waiting_partner: "In attesa compagno",
+  connecting: "Connessione P2P...",
+  connected: "P2P attivo",
+  failed: "Bloccata (NAT)",
+};
+
+function renderVoiceSlotChip(el, prefix, voiceState) {
+  const meta = getVoiceStateMeta(voiceState);
+  el.className = `voice-slot-chip ${meta.cls}`;
+  el.querySelector(".voice-slot-icon").textContent = meta.icon;
+  el.querySelector(".voice-slot-text").textContent = `${prefix}: ${meta.label}`;
+}
+
+function renderVoiceUI(snap) {
+  voiceP2pBadgeEl.className = `voice-p2p-badge ${snap.p2pStatus}`;
+  voiceP2pBadgeEl.textContent = snap.optedIn
+    ? P2P_STATUS_LABELS[snap.p2pStatus] || "Attiva"
+    : snap.bothPresent
+    ? "Pronta"
+    : "In attesa";
+
+  if (!snap.bothPresent) {
+    btnVoiceToggle.disabled = true;
+    btnVoiceToggle.className = "btn btn-secondary btn-xs";
+    btnVoiceToggle.textContent = "Attiva Voice Chat";
+  } else if (snap.activating) {
+    btnVoiceToggle.disabled = true;
+    btnVoiceToggle.className = "btn btn-secondary btn-xs";
+    btnVoiceToggle.textContent = "Richiesta mic...";
+  } else if (snap.optedIn) {
+    btnVoiceToggle.disabled = false;
+    btnVoiceToggle.className = "btn btn-danger btn-xs";
+    btnVoiceToggle.textContent = "Disattiva";
+  } else {
+    btnVoiceToggle.disabled = false;
+    btnVoiceToggle.className = "btn btn-primary btn-xs";
+    btnVoiceToggle.textContent = "Attiva Voice Chat";
+  }
+
+  renderVoiceSlotChip(voiceSlotMeEl, "Tu", snap.myState);
+  renderVoiceSlotChip(
+    voiceSlotPartnerEl,
+    snap.bothPresent ? snap.partnerNickname : "Compagno",
+    snap.partnerState
+  );
+
+  voiceInviteBannerEl.classList.toggle("hidden", !snap.partnerWaitingForMe);
+
+  const warningText =
+    snap.diagnosticWarning ||
+    (!snap.secureContext && snap.inRoom
+      ? "HTTP non sicuro: microfono disabilitato dal browser (usa HTTPS / Tailscale Funnel o localhost). Puoi comunque attivare in Solo ascolto."
+      : "");
+  if (warningText) {
+    voiceWarningBannerEl.textContent = warningText;
+    voiceWarningBannerEl.classList.remove("hidden");
+  } else {
+    voiceWarningBannerEl.classList.add("hidden");
+  }
+
+  voiceControlsEl.classList.toggle("hidden", !snap.optedIn);
+
+  if (!snap.hasMic) {
+    btnVoicePtt.disabled = true;
+    btnVoicePtt.className = "btn btn-ptt";
+    btnVoicePtt.textContent = "🎧 Solo ascolto (nessun microfono)";
+    voiceOpenMicCheckbox.disabled = true;
+    voiceOpenMicCheckbox.checked = false;
+  } else if (snap.openMic) {
+    btnVoicePtt.disabled = true;
+    btnVoicePtt.className = "btn btn-ptt ptt-active";
+    btnVoicePtt.textContent = "🔊 Microfono sempre aperto";
+    voiceOpenMicCheckbox.disabled = false;
+    voiceOpenMicCheckbox.checked = true;
+  } else {
+    btnVoicePtt.disabled = false;
+    btnVoicePtt.className = snap.transmitting ? "btn btn-ptt ptt-active" : "btn btn-ptt";
+    btnVoicePtt.textContent = snap.transmitting
+      ? "🔊 Trasmissione attiva..."
+      : "🎙️ Tieni premuto o [Spazio]";
+    voiceOpenMicCheckbox.disabled = false;
+    voiceOpenMicCheckbox.checked = false;
+  }
+
+  btnVoiceRetry.classList.toggle("hidden", !(snap.optedIn && snap.p2pStatus === "failed"));
+
+  voiceBeepCheckbox.checked = snap.beepEnabled;
+  voiceBeepCheckbox.disabled = !snap.hasMic;
+  btnVoiceMutePartner.textContent = snap.partnerMuted ? "🔇" : "🔊";
+  voiceVolumeSlider.value = String(Math.round(snap.partnerVolume * 100));
+  voiceVolumeValueEl.textContent = snap.partnerMuted
+    ? "Muto"
+    : `${Math.round(snap.partnerVolume * 100)}%`;
+
+  if (currentRoom && currentRoom.status === "waiting") {
+    renderWaitSlot(waitSlotA, "A", currentRoom.slots.A);
+    renderWaitSlot(waitSlotB, "B", currentRoom.slots.B);
+  }
+}
+
+btnVoiceToggle.addEventListener("click", () => {
+  if (voiceChat.optedIn) {
+    voiceChat.deactivate({ notifyServer: true });
+  } else {
+    voiceChat.activate();
+  }
+});
+
+btnVoiceRetry.addEventListener("click", () => {
+  voiceChat.retryPeer();
+});
+
+btnVoicePtt.addEventListener("pointerdown", (e) => {
+  if (!voiceChat.canUsePttKey()) return;
+  e.preventDefault();
+  btnVoicePtt.setPointerCapture?.(e.pointerId);
+  voiceChat.setPttButton(true);
+});
+
+for (const evName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  btnVoicePtt.addEventListener(evName, () => {
+    voiceChat.setPttButton(false);
+  });
+}
+
+voiceOpenMicCheckbox.addEventListener("change", () => {
+  voiceChat.setOpenMic(voiceOpenMicCheckbox.checked);
+});
+
+voiceBeepCheckbox.addEventListener("change", () => {
+  voiceChat.setBeepEnabled(voiceBeepCheckbox.checked);
+});
+
+btnVoiceMutePartner.addEventListener("click", () => {
+  voiceChat.togglePartnerMuted();
+});
+
+voiceVolumeSlider.addEventListener("input", () => {
+  voiceChat.setPartnerVolume(Number(voiceVolumeSlider.value) / 100);
+});
 
 // 3D Scene & Sphere Controls
 const scene3d = new LaBocaScene3D(document.getElementById("canvas-container"), {
@@ -177,6 +342,7 @@ btnConfirmCancel.addEventListener("click", () => {
 
 // Room Actions
 document.getElementById("btn-leave-room").addEventListener("click", () => {
+  voiceChat.deactivate({ notifyServer: true });
   sendWs({ type: "leave_room" });
 });
 document.getElementById("btn-finish").addEventListener("click", () => {
@@ -214,6 +380,7 @@ document.getElementById("btn-play-again").addEventListener("click", () => {
 });
 document.getElementById("btn-win-lobby").addEventListener("click", () => {
   victoryModal.classList.add("hidden");
+  voiceChat.deactivate({ notifyServer: true });
   sendWs({ type: "leave_room" });
 });
 document.getElementById("btn-sol-play-again").addEventListener("click", () => {
@@ -222,6 +389,7 @@ document.getElementById("btn-sol-play-again").addEventListener("click", () => {
 });
 document.getElementById("btn-sol-lobby").addEventListener("click", () => {
   solutionBanner.classList.add("hidden");
+  voiceChat.deactivate({ notifyServer: true });
   sendWs({ type: "leave_room" });
 });
 
@@ -229,9 +397,36 @@ readyCheckbox.addEventListener("change", () => {
   sendWs({ type: "toggle_ready", ready: readyCheckbox.checked });
 });
 
-// Keyboard shortcuts: WASD/QE to rotate, Arrow keys or Shift+WASD to move by 1 cell
+function isTextEntryFocused() {
+  const el = document.activeElement;
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName;
+  if (tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (tag === "INPUT") {
+    const type = (el.type || "text").toLowerCase();
+    return !["checkbox", "radio", "button", "submit", "reset", "range"].includes(type);
+  }
+  return false;
+}
+
+// Keyboard shortcuts: Space for Push-to-Talk, WASD/QE to rotate, Arrow keys or Shift+WASD to move by 1 cell
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.code === "Space" || e.key === " ") && !isTextEntryFocused()) {
+    if (
+      authModal.classList.contains("hidden") &&
+      confirmModal.classList.contains("hidden") &&
+      voiceChat.canUsePttKey()
+    ) {
+      e.preventDefault();
+      if (!e.repeat) {
+        voiceChat.setPttKey(true);
+      }
+      return;
+    }
+  }
+
   const tag = document.activeElement?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
   if (
@@ -294,6 +489,17 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     sendWs({ type: "rotate_piece", pieceId: selectedPieceId, action });
   }
+});
+
+window.addEventListener("keyup", (e) => {
+  if (e.code === "Space" || e.key === " ") {
+    voiceChat.setPttKey(false);
+  }
+});
+
+window.addEventListener("blur", () => voiceChat.releaseAllPtt());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) voiceChat.releaseAllPtt();
 });
 
 nicknameSaveBtn.addEventListener("click", saveNickname);
@@ -522,6 +728,7 @@ function renderRoom(room) {
 
   renderChat(room.chat);
   updateTimer();
+  voiceChat.syncRoom(room);
 }
 
 function renderWaitSlot(el, side, slot) {
@@ -529,7 +736,17 @@ function renderWaitSlot(el, side, slot) {
     el.innerHTML = `<strong>Slot ${side}</strong><br/><span class="muted">In attesa...</span>`;
   } else {
     const tick = slot.ready ? '<span class="tick-badge">✓ Pronto</span>' : '<span class="muted">Non pronto</span>';
-    el.innerHTML = `<strong>Slot ${side}</strong><br/>${escapeHtml(slot.nickname)}<br/>${tick}`;
+    const voiceState =
+      currentRoom && side === currentRoom.mySide && voiceChat.optedIn
+        ? voiceChat.computeLocalVoiceState()
+        : slot.voiceState || "off";
+    const meta = getVoiceStateMeta(voiceState);
+    el.innerHTML = `
+      <strong>Slot ${side}</strong><br/>
+      ${escapeHtml(slot.nickname)}<br/>
+      ${tick}
+      <div class="wait-slot-voice ${meta.cls}">${meta.icon} ${meta.label}</div>
+    `;
   }
 }
 
@@ -688,6 +905,9 @@ function connectWebSocket() {
   ws.addEventListener("message", (event) => {
     const data = JSON.parse(event.data);
     if (data.type === "welcome") {
+      if (Array.isArray(data.iceServers)) {
+        voiceChat.setIceServers(data.iceServers);
+      }
       if (!data.registered && authToken) {
         authToken = "";
         localStorage.removeItem(STORAGE_AUTH_TOKEN);
@@ -720,8 +940,21 @@ function connectWebSocket() {
       currentRoom = null;
       selectedPieceId = null;
       sphereControls.hide();
+      voiceChat.deactivate({ notifyServer: false });
+      voiceChat.syncRoom(null);
       roomView.classList.add("hidden");
       lobbyView.classList.remove("hidden");
+    } else if (data.type === "voice_state_update") {
+      if (currentRoom && currentRoom.id === data.roomId) {
+        for (const s of ["A", "B"]) {
+          if (currentRoom.slots[s] && data.slots?.[s]) {
+            currentRoom.slots[s].voiceState = data.slots[s];
+          }
+        }
+        voiceChat.syncVoiceStates(data.slots);
+      }
+    } else if (data.type === "voice_signal") {
+      voiceChat.handleSignal(data.fromSide, data.signal);
     } else if (data.type === "chat_message") {
       appendChatMessage(data.message);
     } else if (data.type === "error") {

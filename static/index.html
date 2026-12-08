@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>La Boca Online — Cooperativo 2 Giocatori</title>
-  <link rel="stylesheet" href="/static/styles.css?v=12" />
+  <link rel="stylesheet" href="/static/styles.css?v=13" />
   <script type="importmap">
     {
       "imports": {
@@ -142,6 +142,64 @@
         </p>
       </div>
 
+      <!-- Voice Chat Box -->
+      <div id="voice-box" class="panel-box voice-box">
+        <div class="panel-header voice-header">
+          <div class="voice-title-group">
+            <h3>Voice Chat</h3>
+            <span id="voice-p2p-badge" class="voice-p2p-badge idle">Spenta</span>
+          </div>
+          <button id="btn-voice-toggle" type="button" class="btn btn-primary btn-xs">Attiva Voice Chat</button>
+        </div>
+
+        <div class="voice-slots-status">
+          <div id="voice-slot-me" class="voice-slot-chip voice-off">
+            <span class="voice-slot-icon">🔇</span>
+            <span class="voice-slot-text">Tu: Voce spenta</span>
+          </div>
+          <div id="voice-slot-partner" class="voice-slot-chip voice-off">
+            <span class="voice-slot-icon">🔇</span>
+            <span class="voice-slot-text">Compagno: Voce spenta</span>
+          </div>
+        </div>
+
+        <div id="voice-invite-banner" class="voice-invite-banner hidden">
+          Il compagno ha attivato la voce — clicca <strong>Attiva Voice Chat</strong>!
+        </div>
+
+        <div id="voice-warning-banner" class="voice-warning-banner hidden"></div>
+
+        <div id="voice-controls" class="voice-controls hidden">
+          <div class="voice-ptt-row">
+            <button id="btn-voice-ptt" type="button" class="btn btn-ptt">
+              🎙️ Tieni premuto o [Spazio]
+            </button>
+            <button id="btn-voice-retry" type="button" class="btn btn-secondary btn-xs hidden">
+              Riprova P2P
+            </button>
+          </div>
+
+          <div class="voice-options-row">
+            <label class="voice-check-label" title="Trasmetti continuamente senza tenere premuto Spazio">
+              <input id="voice-open-mic" type="checkbox" />
+              <span>Mic sempre aperto</span>
+            </label>
+            <label class="voice-check-label" title="Riproduci un breve click locale su Push-to-Talk">
+              <input id="voice-beep-toggle" type="checkbox" checked />
+              <span>Beep PTT</span>
+            </label>
+          </div>
+
+          <div class="voice-volume-row">
+            <button id="btn-voice-mute-partner" type="button" class="btn btn-secondary btn-xs" title="Silenzia o riattiva l'audio del compagno">
+              🔊
+            </button>
+            <input id="voice-volume-slider" type="range" min="0" max="100" value="100" aria-label="Volume compagno" />
+            <span id="voice-volume-value" class="muted">100%</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Chat Box -->
       <div class="panel-box chat-box">
         <div class="panel-header">
@@ -211,6 +269,6 @@
   <!-- Toast notification -->
   <div id="toast" class="toast hidden"></div>
 
-  <script type="module" src="/static/js/main.js?v=11"></script>
+  <script type="module" src="/static/js/main.js?v=12"></script>
 </body>
 </html>
